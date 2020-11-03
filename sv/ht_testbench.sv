@@ -1,4 +1,4 @@
-module inverter( input reset,
+module ht_testbench( input reset,
                  input A, 
                  output Z );
 //reset does nothing

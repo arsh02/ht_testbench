@@ -29,7 +29,7 @@ from spice import *
 
 import numpy as np
 
-class inverter(rtl,spice,thesdk):
+class ht_testbench(rtl,spice,thesdk):
     @property
     def _classfile(self):
         return os.path.dirname(os.path.realpath(__file__)) + "/"+__name__
@@ -134,7 +134,7 @@ class inverter(rtl,spice,thesdk):
                           'temp': 27,
                       }
 
-              # Example of defining supplies (not used here because the example inverter has no supplies)
+              # Example of defining supplies (not used here because the example ht_testbench has no supplies)
               #_=spice_dcsource(self,name='dd',value=self.vdd,pos='VDD',neg='VSS',extract=True,ext_start=2e-9)
               #_=spice_dcsource(self,name='ss',value=0,pos='VSS',neg='0')
 
@@ -158,14 +158,14 @@ class inverter(rtl,spice,thesdk):
 
 if __name__=="__main__":
     import matplotlib.pyplot as plt
-    from  inverter import *
-    from  inverter.controller import controller as inverter_controller
+    from  ht_testbench import *
+    from  ht_testbench.controller import controller as ht_testbench_controller
     import pdb
     length=1024
     rs=100e6
     indata=np.random.randint(2,size=length).reshape(-1,1);
     #indata=np.random.randint(2,size=length)
-    controller=inverter_controller()
+    controller=ht_testbench_controller()
     controller.Rs=rs
     #controller.reset()
     #controller.step_time()
@@ -174,7 +174,7 @@ if __name__=="__main__":
     models=[ 'py', 'sv', 'vhdl', 'eldo', 'spectre' ]
     duts=[]
     for model in models:
-        d=inverter()
+        d=ht_testbench()
         duts.append(d) 
         d.model=model
         d.Rs=rs
