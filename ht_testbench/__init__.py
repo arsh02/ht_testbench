@@ -34,6 +34,8 @@ from ht_chip import *
 from signal_analyser import *
 import numpy as np
 import scipy.interpolate as inter
+import plot_format
+plot_format.set_style('isscc')
 
 class ht_testbench(rtl,spice,thesdk):
     @property
@@ -41,7 +43,24 @@ class ht_testbench(rtl,spice,thesdk):
         return os.path.dirname(os.path.realpath(__file__)) + "/"+__name__
 
     def __init__(self,*arg): 
-       pass
+       
+        self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
+        self.proplist = [ 'Rs' ];    # Properties that can be propagated from parent
+        self.Rs =  100e6;            # Sampling frequency
+        self.vdd = 1.0
+        self.IOS=Bundle()
+        #self.IOS.Members['A']=IO() # Pointer for input data
+        #self.IOS.Members['B']=IO() # Pointer for input data
+        #self.IOS.Members['C']=IO() # Pointer for input data
+        #self.IOS.Members['Z']= IO()
+        self.model='py';             # Can be set externally, but is not propagated
+        self.par= False              # By default, no parallel processing
+        self.queue= []               # By default, no parallel processing
+        self.IOS.Members['control_write']= IO() 
+        # File for control is created in controller
+
+
+
     def init(self):
         pass #Currently nohing to add
 
@@ -55,12 +74,82 @@ class ht_testbench(rtl,spice,thesdk):
         3) Assign local variable to output
 
         '''
-        pass
-        inval=self.IOS.Members['A'].Data
-        out=np.array(1-inval)
-        if self.par:
-            self.queue.put(out)
-        self.IOS.Members['Z'].Data=out
+        #BWP=np.array([[[0,14,0,1],[0,14,0,1]],[[0,14,0,1],[1,14,0,1],[2,14,0,1]]])  #[mu, symbols, BW_low(0...1),BW_high(0...1)>BW_low]
+        BWP=np.array([[[4,7,0,1]]])
+        #BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
+        BW=np.array([200e6])
+        #BW=np.array([200e6,200e6])
+        mu=[0,0]
+        #QAM="16QAM"
+        QAM="64QAM"
+        #QAM="256QAM"
+        #QAM="4QAM"
+        #QAM="BPSK" # Not for downlink
+        #bits=np.array([0,0,0,1]*3816)
+
+        bits=np.random.randint(2,size=1710*6)  
+        bits2=np.random.randint(2,size=4752*6)
+        bits3=np.random.randint(2,size=3738*6)
+        #bits=np.random.randint(2,size=1710*4) 
+        multi_bits=[bits]*len(BW)
+        #multi_bits =np.array([[bits2],[bits2]])
+        multi_bits =np.array([[bits2]])
+        #multi_bits[0]=[]
+        osr=1
+
+
+
+        #pdb.set_trace()
+        gen=NR_signal_studio()
+        chip1=ht_chip()
+        chip2=ht_chip()
+        analyser=signal_analyser()
+
+
+
+        chip1.IOS.Members['A']=gen.IOS.Members['Z']
+        analyser.IOS.Members['in']=chip1.IOS.Members['Z']
+        chip2.IOS.Members['A']=chip1.IOS.Members['Z']
+
+
+        gen.IOS.Members['A'].Data=BW
+        gen.IOS.Members['B'].Data=osr
+        gen.IOS.Members['C'].Data=BWP
+        gen.IOS.Members['D'].Data=QAM
+        gen.IOS.Members['E'].Data=multi_bits
+
+        gen.run_gen()
+        
+        fs=gen.s_struct['Fs']
+        factor=int(2**4/1)
+        Fs=fs*factor
+        #Fc=1.5e9
+        Fc=983040000
+        chip1.IOS.Members['B'].Data=Fs
+        chip1.IOS.Members['C'].Data=Fc
+
+        chip2.IOS.Members['B'].Data=fs
+        chip2.IOS.Members['C'].Data=-Fc
+
+        analyser.fs=Fs
+        analyser.nsamp=gen.NFFT_debug*factor
+        analyser.window=True
+        analyser.annotations = ['SFDR','SNR','SNDR','THD']
+
+        self.calc_EVM(gen,gen.IOS.Members['Z'])
+
+        chip1.run()
+
+        analyser.run()
+        a=self.plot_PSD(chip1.IOS.Members['Z'].Data,100,Fs,sum(abs(BW)),Fc)
+        #a=self.plot_PSD(sig,100,fs)
+        chip2.run()
+        self.calc_EVM(gen,chip2.IOS.Members['Z']) 
+        a=self.plot_PSD(chip2.IOS.Members['Z'].Data,100,fs)
+
+        pdb.set_trace()
+        print("tst")
+  
 
     def run(self,*arg):
         '''Guideline: Define model depencies of executions in `run` method.
@@ -84,53 +173,144 @@ class ht_testbench(rtl,spice,thesdk):
         self.iofile_bundle.Members['Z'].verilog_io_condition_append(cond='&& initdone')
 
 
+    def meas(self,x,Fs):
+        #s=x.s_struct["s"]
+        s=x[:,1]+1j*x[:,2]
+        f,Pxx=sig.periodogram(s,Fs,return_onesided=False)
+
+        y=Pxx
+        fmin = -Fs/2
+        fmax = Fs/2
+        L = len(f)
+        n1 = int(round((L-1)/Fs*fmin + (L+1)/2))
+        n2 = int(round((L-1)/Fs * fmax + (L+1)/2))
+        f_plot = f[n1-1:n2]
+        y_plot = y[n1-1:n2]
+        plt.figure()
+        #plt.pcolormesh(t, f, Sxx)
+        plt.plot(f_plot/(10**6),y_plot)
+        plt.grid()
+        plt.show()
+
+
+
+    def plot_PSD(self,x,a,*arg):
+        BW=0
+        if len(arg)>=1:
+            Fs=int(arg[0])
+            #s=x.s_struct["s"]
+            #s=x[:,1]+x[:,2]
+            s=x[:,1]+1j*x[:,2]
+            #BW=x.BW[0]
+        else:
+            Fs = int(Fs)
+            #s=x.s_struct["s"]
+            s=x[:,1]+1j*x[:,2]
+            #BW=x.BW
+        
+        if len(arg)>=3:
+            BW=int(arg[1])
+            Fc=int(arg[2])
+
+        #s=x.NRfilter(Fs,s,BW,x.osr)
+        Lsegm_perc = 10
+        Fs_given = 0
+        plot_color = 'k'
+        win_type = 'tukey'
+        param = 1
+        overlap_perc = 50
+
+        Fs_given = 1
+        
+        fmin = -Fs/2
+        fmax = Fs/2
+
+        Lsegm_perc = a
+        a=len(s)
+        Lsegm = round(len(s)*Lsegm_perc/100)
+        noverlap = round(Lsegm * overlap_perc/100)
+        win=sig.tukey(Lsegm,param)
+        f,Pxx=sig.welch(s,Fs,win,Lsegm,noverlap=noverlap,detrend=False)
+
+        
+        y=10*np.log10(Pxx/max(Pxx))
+
+
+        
+        L = len(f)
+        n1 = round((L-1)/Fs*fmin + (L+1)/2)
+        n2 = round((L-1)/Fs * fmax + (L+1)/2)
+        f_plot = f[n1-1:n2]
+        y_plot = y[n1-1:n2]
+
+        o=f_plot.argsort()
+        fig,ax=plt.subplots()
+        plt.plot(f_plot[o]/(10**6),y_plot[o])
+        plt.grid(b=True)
+        plt.title("Signal spectrum")
+
+        #pdb.set_trace()
+        if BW!=0:
+            ACLR=[]
+            matrix=np.transpose(np.vstack((f,Pxx)))
+            matrix=matrix[matrix[:,0].argsort()]
+            l=(np.abs(matrix[:,0]-(Fc-0.5*BW))).argmin()
+            h=(np.abs(matrix[:,0]-(Fc+0.5*BW))).argmin()
+            chpow=np.mean(matrix[l:h,1])
+
+            ncarrier=(max(f)-min(f))/BW
+            if ncarrier>=5 and max(f)>Fc+2.5*BW and min(f)<Fc-2.5*BW:
+                ncarrier=5
+            elif ncarrier>=3 and max(f)>=Fc+1.5*BW and min(f)<=Fc-1.5*BW:
+                ncarrier=3
+            else:
+                ncarrier=0
+
+            for i in range(-int(np.floor(ncarrier/2)),int(np.floor(ncarrier/2)+1)):
+                l=(np.abs(matrix[:,0]-(Fc+(i-0.5)*BW))).argmin()
+                h=(np.abs(matrix[:,0]-(Fc+(i+0.5)*BW))).argmin()
+                ac=np.mean(matrix[l:h,1])/chpow
+                ACLR.append(10*np.log10(ac))
+                #ax.bar((Fc+i*BW)/(10**6),10*np.log10(ac),BW/(10**6))
+                ax.hlines(10*np.log10(ac),(Fc+(i-0.5)*BW)/(10**6),(Fc+(i+0.5)*BW)/(10**6),label=str(ac),colors='r',zorder=10)
+                ax.text(x=(Fc+(i-0.5)*BW)/(10**6),y=10*np.log10(ac)+3,s=str(round(10*np.log10(ac),2)),fontsize='small',color='r')
+
+        plt.show(block=False)
+        if BW !=0:
+            return fig, ACLR
+        return fig
+
+
+    def calc_EVM(self,gen,sig):
+
+        gen.IOS.Members['F']=sig
+        gen.run_dem()
+        gen.run_EVM()
+        print(gen.EVM)
+
+
+        for i in range(0,gen.BW.size):
+           for j in range(0,len(gen.BWP[i])):
+               if  gen.EVM[i].any():
+                   if gen.EVM[i][j]!=0:
+                       plt.figure()
+                       plt.plot(gen.rxDataSymbols[i][j].real,gen.rxDataSymbols[i][j].imag,'o')
+                       plt.plot(gen.cnstl[i][j].real,gen.cnstl[i][j].imag,'o')
+                       plt.title("Carrier "+str(i+1)+", frame "+str(j+1))
+                       plt.show(block=False)
+
+
+
+
 if __name__=="__main__":
     import matplotlib.pyplot as plt
     from  ht_testbench import *
     from  ht_testbench.controller import controller as ht_testbench_controller
     import pdb
-    #BWP=np.array([[[0,14,0,1],[0,14,0,1]],[[0,14,0,1],[1,14,0,1],[2,14,0,1]]])  #[mu, symbols, BW_low(0...1),BW_high(0...1)>BW_low]
-    BWP=np.array([[[4,7,0,1]]])
-    BW=np.array([200e6])
-    mu=[0,0]
-    #QAM="16QAM"
-    QAM="64QAM"
-    #QAM="256QAM"
-    #QAM="4QAM"
-    #QAM="BPSK" # Not for downlink
-    #bits=np.array([0,0,0,1]*3816)
+  
+    test=ht_testbench()
+    test.run()
 
-    bits=np.random.randint(2,size=1710*6)  
-    bits2=np.random.randint(2,size=4752*6)
-    bits3=np.random.randint(2,size=3738*6)
-    #bits=np.random.randint(2,size=1710*4) 
-    multi_bits=[bits]*len(BW)
-    multi_bits =np.array([[bits2]])
-    #multi_bits[0]=[]
-    osr=1
-    pdb.set_trace()
-    gen=NR_signal_studio()
-    gen.IOS.Members['A'].Data=BW
-    gen.IOS.Members['B'].Data=osr
-    gen.IOS.Members['C'].Data=BWP
-    gen.IOS.Members['D'].Data=QAM
-    gen.IOS.Members['E'].Data=multi_bits
-    
-    gen.run_gen()
-
-    sig=gen.IOS.Members['Z'].Data
-    
-    chip=ht_chip()
-    fs=gen.s_struct['Fs']
-    Fs=fs*(3/1)
-    Fc=1.5e6
-    chip.IOS.Members['A'].Data=sig
-    chip.IOS.Members['B'].Data=Fs
-    chip.IOS.Members['C'].Data=Fc
-
-    chip.run()
-
-    s=chip.IOS.Members['Z'].Data
     #np.savetxt('signal.csv',test.s_struct["s"],delimiter=',')
 
     #plt.figure()
@@ -163,34 +343,6 @@ if __name__=="__main__":
     #               plt.show(block=False)
     
     #signal=np.transpose(np.vstack((sig[:,0],sig[:,1]+1j*sig[:,2])))
-    signal=np.transpose(np.vstack((s[:,0],s[:,1]+1j*s[:,2])))
+    #signal=np.transpose(np.vstack((s[:,0],s[:,1]+1j*s[:,2])))
+    #signal=np.transpose(np.vstack((s[:,0],s[:,1]+s[:,2])))
 
-    pdb.set_trace() 
-    analyser=signal_analyser()
-    analyser.IOS.Members['in'].Data=signal
-    #analyser.fs=fs
-    analyser.fs=Fs
-    analyser.run()
-
-    #meas(s,Fs)
-    #meas(sig,fs)
-    a=plot_PSD(s,100,Fs)
-    a=plot_PSD(sig,100,fs)
-    pdb.set_trace()
-
-    chip.IOS.Members['A'].Data=s
-    chip.IOS.Members['B'].Data=fs
-    chip.IOS.Members['C'].Data=-Fc
-
-    chip.run()
-
-    s=chip.IOS.Members['Z'].Data
-
-    
-    a=plot_PSD(s,100,fs)
-
-    pdb.set_trace()
-
-    print("tst")
-  
- 
