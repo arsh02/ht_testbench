@@ -15,6 +15,7 @@ and in every way we are getting better and better :).
 
 Initially written by Marko Kosunen, marko.kosunen@aalto.fi, 2017.
 
+
 """
 
 import os
@@ -36,11 +37,23 @@ import plot_format
 plot_format.set_style('isscc')
 
 class ht_testbench(thesdk):
+    """
+    """
+
     @property
     def _classfile(self):
         return os.path.dirname(os.path.realpath(__file__)) + "/"+__name__
 
     def __init__(self,*arg): 
+        """
+        Attributes 
+        ----------
+
+        Rs : float
+             Sampling frequency
+
+        """
+
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
         self.proplist = [ 'Rs' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
@@ -144,18 +157,14 @@ class ht_testbench(thesdk):
 
             Parameters
             ----------
-            x : object 
-                The object to measure 
-            Fs : float
-                 Samplin frequency 
-
+            x : array_like 
+                What is this
             Example
             -------
             meas(x=obj, Fs=somenumber)
 
         """
         x=kwargs.get('x')
-        Fs=kwargs.get('Fs')
         #s=x.s_struct["s"]
         s=x[:,1]+1j*x[:,2]
         f,Pxx=sig.periodogram(s,self.Fs,return_onesided=False)

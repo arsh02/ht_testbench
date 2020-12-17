@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.abspath('../../'))
 # -- Project information -----------------------------------------------------
 
 project = 'ht_testbench'
-copyright = '2019 TheSyDeKick Community'
+copyright = '2020 TheSyDeKick Community'
 author = 'Your name'
 
 # The short X.Y version
