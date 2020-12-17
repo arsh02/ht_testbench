@@ -124,16 +124,23 @@ class ht_testbench(thesdk):
         analyser.window=True
         analyser.annotations = ['SFDR','SNR','SNDR','THD']
 
-        self.calc_EVM(gen,gen.IOS.Members['Z'])
+        loop=1
 
-        chip1.run()
+        if loop==1:
+            self.res_loop("AM",5,10,gen,chip1,chip2,Fs,fs,Fc,BW)
+        else:
 
-        analyser.run()
-        a=self.plot_PSD(chip1.IOS.Members['Z'].Data,100,Fs,sum(abs(BW)),Fc)
-        #a=self.plot_PSD(sig,100,fs)
-        chip2.run()
-        self.calc_EVM(gen,chip2.IOS.Members['Z']) 
-        a=self.plot_PSD(chip2.IOS.Members['Z'].Data,100,fs)
+            self.calc_EVM(gen,gen.IOS.Members['Z'])
+
+            chip1.run()
+
+            analyser.run()
+            a=self.plot_PSD(chip1.IOS.Members['Z'].Data,100,Fs,sum(abs(BW)),Fc)
+            #a=self.plot_PSD(sig,100,fs)
+            chip2.run()
+            self.calc_EVM(gen,chip2.IOS.Members['Z']) 
+            a=self.plot_PSD(chip2.IOS.Members['Z'].Data,100,fs)
+
 
         #pdb.set_trace()
         print("tst")
@@ -182,11 +189,82 @@ class ht_testbench(thesdk):
         plt.grid()
         plt.show()
 
+    def res_loop(self,param,low,high,gen,chip_int,chip_decim,Fs,fs,Fc,BW):
+        #pdb.set_trace()
+        org_EVM=self.calc_EVM(gen,gen.IOS.Members['Z'],no_plot=1)[0]
+        EVMs=[]
+        res=np.arange(int(low),int(high)+1)
+        org_list=[]
+        cnstl_list=[]
+        carrier_f_plot=[]
+        carrier_y_plot=[]
+        base_f_plot=[]
+        base_y_plot=[]
+        ACLR_list=[]
+        for i in range(0,int(high)-int(low)+1):
+            if param=="AM":
+                chip_int.am_res=res[i]
+            elif param=="phase":
+                chip_int.phase_res=res[i]
 
+            chip_int.run()
+
+            carrier_f,carrier_y,ACLR=self.plot_PSD(chip_int.IOS.Members['Z'].Data,100,Fs,sum(abs(BW)),Fc,no_plot=1)
+            carrier_f_plot.append(carrier_f)
+            carrier_y_plot.append(carrier_y)
+            ACLR_list.append(ACLR)
+            chip_decim.run()
+            EVM,org_cnstl,cnstl=self.calc_EVM(gen,chip_decim.IOS.Members['Z'],no_plot=1)
+            EVMs.append(EVM)
+            org_list.append(org_cnstl)
+            cnstl_list.append(cnstl)
+            base_f,base_y=self.plot_PSD(chip_decim.IOS.Members['Z'].Data,100,fs,no_plot=1)
+            base_f_plot.append(base_f)
+            base_f_plot.append(base_f)
+            
+        #pdb.set_trace()
+        fig,ax=plt.subplots()
+        for i in range(0,len(carrier_f_plot)):
+            plt.plot(carrier_f_plot[i],carrier_y_plot[i],label=str(int(res[i]))+" bits")
+        plt.grid(b=True)
+        plt.title("Signal spectrum")
+        plt.xlabel("Frequenzy [MHz]")
+        plt.ylabel("PSD [dB]")
+        plt.legend()
+        plt.show(block=False)
+        #pdb.set_trace()
+        fig,ax=plt.subplots()
+        EVMs=np.conjugate(EVMs)
+        for i in range(0,len(EVMs[0])):
+            plt.plot(res,EVMs[:,i]*100,label=str(int(i+1))+" carrier")
+        plt.grid(b=True)
+        plt.title("EVM")
+        plt.xlabel("# bits")
+        plt.ylabel("EVM [%]")
+        plt.legend()
+        plt.show(block=False)
+        #pdb.set_trace()
+
+        fig,ax=plt.subplots()
+        if len(ACLR_list)>=3:
+            plt.plot(res,(np.array(ACLR_list).T[1]+np.array(ACLR_list).T[3])/2,label="Next to carrier")
+        if len(ACLR_list)>=5:
+            plt.plot(res,(np.array(ACLR_list).T[0]+np.array(ACLR_list).T[4])/2,label="Over one")
 
     def plot_PSD(self,x,a,*arg):
         '''Add here documentation        
         '''
+        plt.grid(b=True)
+        plt.title("ACLR")
+        plt.xlabel("# bits")
+        plt.ylabel("ACLR [dB]")
+        plt.legend()
+        plt.show(block=False)
+
+        a=4
+
+
+    def plot_PSD(self,x,a,*arg,no_plot=0):
         BW=0
         if len(arg)>=1:
             Fs=int(arg[0])
@@ -236,10 +314,11 @@ class ht_testbench(thesdk):
         y_plot = y[n1-1:n2]
 
         o=f_plot.argsort()
-        fig,ax=plt.subplots()
-        plt.plot(f_plot[o]/(10**6),y_plot[o])
-        plt.grid(b=True)
-        plt.title("Signal spectrum")
+        if no_plot==0:
+            fig,ax=plt.subplots()
+            plt.plot(f_plot[o]/(10**6),y_plot[o])
+            plt.grid(b=True)
+            plt.title("Signal spectrum")
 
         #pdb.set_trace()
         if BW!=0:
@@ -264,34 +343,41 @@ class ht_testbench(thesdk):
                 ac=np.mean(matrix[l:h,1])/chpow
                 ACLR.append(10*np.log10(ac))
                 #ax.bar((Fc+i*BW)/(10**6),10*np.log10(ac),BW/(10**6))
-                ax.hlines(10*np.log10(ac),(Fc+(i-0.5)*BW)/(10**6),(Fc+(i+0.5)*BW)/(10**6),label=str(ac),colors='r',zorder=10)
-                ax.text(x=(Fc+(i-0.5)*BW)/(10**6),y=10*np.log10(ac)+3,s=str(round(10*np.log10(ac),2)),fontsize='small',color='r')
+                if no_plot==0:
+                    ax.hlines(10*np.log10(ac),(Fc+(i-0.5)*BW)/(10**6),(Fc+(i+0.5)*BW)/(10**6),label=str(ac),colors='r',zorder=10)
+                    ax.text(x=(Fc+(i-0.5)*BW)/(10**6),y=10*np.log10(ac)+3,s=str(round(10*np.log10(ac),2)),fontsize='small',color='r')
+        if no_plot==0:
+            plt.show(block=False)
+        if no_plot==0:
+            if BW !=0:
+                return fig, ACLR
+            return fig
+        else:
+            if BW!=0:
+                return f_plot[o]/(10**6),y_plot[o], ACLR
+            else:
+                return f_plot[o]/(10**6),y_plot[o]
 
-        plt.show(block=False)
-        if BW !=0:
-            return fig, ACLR
-        return fig
 
-
-    def calc_EVM(self,gen,sig):
+    def calc_EVM(self,gen,sig,no_plot=0):
 
         gen.IOS.Members['F']=sig
         gen.run_dem()
         gen.run_EVM()
         print(gen.EVM)
 
+        if no_plot==0:
+            for i in range(0,gen.BW.size):
+               for j in range(0,len(gen.BWP[i])):
+                   if  gen.EVM[i].any():
+                       if gen.EVM[i][j]!=0:
+                           plt.figure()
+                           plt.plot(gen.rxDataSymbols[i][j].real,gen.rxDataSymbols[i][j].imag,'o')
+                           plt.plot(gen.cnstl[i][j].real,gen.cnstl[i][j].imag,'o')
+                           plt.title("Carrier "+str(i+1)+", frame "+str(j+1))
+                           plt.show(block=False)
 
-        for i in range(0,gen.BW.size):
-           for j in range(0,len(gen.BWP[i])):
-               if  gen.EVM[i].any():
-                   if gen.EVM[i][j]!=0:
-                       plt.figure()
-                       plt.plot(gen.rxDataSymbols[i][j].real,gen.rxDataSymbols[i][j].imag,'o')
-                       plt.plot(gen.cnstl[i][j].real,gen.cnstl[i][j].imag,'o')
-                       plt.title("Carrier "+str(i+1)+", frame "+str(j+1))
-                       plt.show(block=False)
-
-
+        return gen.EVM, gen.cnstl,gen.rxDataSymbols
 
 
 if __name__=="__main__":
