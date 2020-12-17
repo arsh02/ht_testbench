@@ -50,6 +50,7 @@ class ht_testbench(thesdk):
         self.queue= []               # By default, no parallel processing
         # These are the parameters. 
         self.BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
+        self.QAM="64QAM"
         #self.BWP=np.array([[[4,7,0,1]]])
         #self.BW=np.array([200e6])
         #self.mu=[0,0]
@@ -75,7 +76,7 @@ class ht_testbench(thesdk):
         #BW=np.array([200e6,200e6])
         mu=[0,0]
         #QAM="16QAM"
-        QAM="64QAM"
+        #QAM="64QAM"
         #QAM="256QAM"
         #QAM="4QAM"
         #QAM="BPSK" # Not for downlink
@@ -104,7 +105,7 @@ class ht_testbench(thesdk):
         gen.IOS.Members['A'].Data=BW
         gen.IOS.Members['B'].Data=osr
         gen.IOS.Members['C'].Data=self.BWP
-        gen.IOS.Members['D'].Data=QAM
+        gen.IOS.Members['D'].Data=self.QAM
         gen.IOS.Members['E'].Data=multi_bits
 
         gen.run_gen()
@@ -393,6 +394,7 @@ if __name__=="__main__":
     # You may write additional simulation sctipts to other files
     # or provide control for paramaters through invogation parameters.
     test.BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
+    test.QAM="64QAM"
 
 
     test.run()
