@@ -49,6 +49,7 @@ class ht_testbench(thesdk):
         self.par= False              # By default, no parallel processing
         self.queue= []               # By default, no parallel processing
         # These are the parameters. 
+        self.BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
         #self.BWP=np.array([[[4,7,0,1]]])
         #self.BW=np.array([200e6])
         #self.mu=[0,0]
@@ -69,7 +70,7 @@ class ht_testbench(thesdk):
         '''
         #BWP=np.array([[[0,14,0,1],[0,14,0,1]],[[0,14,0,1],[1,14,0,1],[2,14,0,1]]])  #[mu, symbols, BW_low(0...1),BW_high(0...1)>BW_low]
         #BWP=np.array([[[4,7,0,1]]])
-        BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
+        #BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
         BW=np.array([200e6])
         #BW=np.array([200e6,200e6])
         mu=[0,0]
@@ -102,7 +103,7 @@ class ht_testbench(thesdk):
 
         gen.IOS.Members['A'].Data=BW
         gen.IOS.Members['B'].Data=osr
-        gen.IOS.Members['C'].Data=BWP
+        gen.IOS.Members['C'].Data=self.BWP
         gen.IOS.Members['D'].Data=QAM
         gen.IOS.Members['E'].Data=multi_bits
 
@@ -386,10 +387,15 @@ if __name__=="__main__":
     from  ht_testbench.controller import controller as ht_testbench_controller
     import pdb
 
+    # Testbench initialization
     test=ht_testbench()
-
     # Set testbench parameters here for some basic test
     # You may write additional simulation sctipts to other files
     # or provide control for paramaters through invogation parameters.
+    test.BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
+
+
     test.run()
+    input()
+
 
