@@ -66,21 +66,21 @@ class ht_testbench(thesdk):
         '''
         self.gen=NR_signal_studio()
         
-        # These should not be input signals nut parameters
+        # These should not be input signals but parameters
         self.gen.IOS.Members['A'].Data=self.BW
         self.gen.IOS.Members['B'].Data=self.osr
         self.gen.IOS.Members['C'].Data=self.BWP
         self.gen.IOS.Members['D'].Data=self.QAM
         self.gen.IOS.Members['E'].Data=self.multi_bits
 
-        self.gen.run_gen()  # This should not be here.
+        self.gen.run_gen()  # This should not be here but in main or run.
         self._fs=self.gen.s_struct['Fs']
         self.Fs=self._fs*self.factor
         self.chip1=ht_chip()
         self.chip2=ht_chip()
         self.analyser=signal_analyser()
 
-        #IO connections.
+        #IO connections. No parameters here.
         self.chip1.IOS.Members['A']=self.gen.IOS.Members['Z']
         self.analyser.IOS.Members['in']=self.chip1.IOS.Members['Z']
         self.chip2.IOS.Members['A']=self.chip1.IOS.Members['Z']
@@ -139,17 +139,6 @@ class ht_testbench(thesdk):
         if self.model=='py':
             self.main()
        
-    def define_io_conditions(self):
-        '''This overloads the method is called by run_rtl method. It defines the read/write conditions for the files
-
-        '''
-        # Input A is read to verilog simulation after 'initdone' is set to 1 by controller
-        self.iofile_bundle.Members['A'].verilog_io_condition='initdone'
-        # Output is read to verilog simulation when all of the outputs are valid, 
-        # and after 'initdone' is set to 1 by controller
-        self.iofile_bundle.Members['Z'].verilog_io_condition_append(cond='&& initdone')
-
-
     def meas(self,**kwargs):
         """ Method for, yes actually what?
 
