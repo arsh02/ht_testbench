@@ -44,23 +44,58 @@ class ht_testbench(thesdk):
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
         self.proplist = [ 'Rs' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
-        self.IOS=Bundle()
-        self.model='py';             # Can be set externally, but is not propagated
-        self.par= False              # By default, no parallel processing
-        self.queue= []               # By default, no parallel processing
+        self.IOS = Bundle()
+        self.model = 'py';             # Can be set externally, but is not propagated
+        self.par = False              # By default, no parallel processing
+        self.queue = []               # By default, no parallel processing
         # These are the parameters. 
-        self.BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
-        self.QAM="64QAM"
-        self.osr=1
-        self.Fc=983040000
-        self.factor=int(2**4/1)
-        #self.BWP=np.array([[[4,7,0,1]]])
-        #self.BW=np.array([200e6])
-        #self.mu=[0,0]
-        #self.QAM="64QAM"
+        self.BWP = np.array([[[4,7,0,1]],[[4,7,0,1]]])
+        self.QAM = "64QAM"
+        self.osr = 1
+        self.Fc = 983040000
+        self.factor = int(2**4/1)
+        self.BW = np.array([200e6])
+        self.multi_bits = np.array([[np.random.randint(2,size=4752*6)]])
+        self.loop = True
+
+        self.init()
 
     def init(self):
-        pass #Currently nothing to add
+        ''' Initialize the structure here. This can be called again if needed.
+             
+        '''
+        self.gen=NR_signal_studio()
+        
+        # These should not be input signals nut parameters
+        self.gen.IOS.Members['A'].Data=self.BW
+        self.gen.IOS.Members['B'].Data=self.osr
+        self.gen.IOS.Members['C'].Data=self.BWP
+        self.gen.IOS.Members['D'].Data=self.QAM
+        self.gen.IOS.Members['E'].Data=self.multi_bits
+
+        self.gen.run_gen()  # This should not be here.
+        self._fs=self.gen.s_struct['Fs']
+        self.Fs=self._fs*self.factor
+        self.chip1=ht_chip()
+        self.chip2=ht_chip()
+        self.analyser=signal_analyser()
+
+        #IO connections.
+        self.chip1.IOS.Members['A']=self.gen.IOS.Members['Z']
+        self.analyser.IOS.Members['in']=self.chip1.IOS.Members['Z']
+        self.chip2.IOS.Members['A']=self.chip1.IOS.Members['Z']
+
+
+        self.chip1.IOS.Members['B'].Data=self.Fs
+        self.chip1.IOS.Members['C'].Data=self.Fc
+
+        self.chip2.IOS.Members['B'].Data=self._fs
+        self.chip2.IOS.Members['C'].Data=-self.Fc
+
+        self.analyser.fs=self.Fs
+        self.analyser.nsamp=self.gen.NFFT_debug*self.factor
+        self.analyser.window=True
+        self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
 
     def main(self):
         '''Guideline. Isolate python processing to main method.
@@ -72,84 +107,26 @@ class ht_testbench(thesdk):
         3) Assign local variable to output
 
         '''
-        #BWP=np.array([[[0,14,0,1],[0,14,0,1]],[[0,14,0,1],[1,14,0,1],[2,14,0,1]]])  #[mu, symbols, BW_low(0...1),BW_high(0...1)>BW_low]
-        #BWP=np.array([[[4,7,0,1]]])
-        #BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
-        BW=np.array([200e6])
-        #BW=np.array([200e6,200e6])
-        mu=[0,0]
-        #QAM="16QAM"
-        #QAM="64QAM"
-        #QAM="256QAM"
-        #QAM="4QAM"
-        #QAM="BPSK" # Not for downlink
-        #bits=np.array([0,0,0,1]*3816)
 
-        bits=np.random.randint(2,size=1710*6)  
-        bits2=np.random.randint(2,size=4752*6)
-        bits3=np.random.randint(2,size=3738*6)
-        #bits=np.random.randint(2,size=1710*4) 
-        multi_bits=[bits]*len(BW)
-        #multi_bits =np.array([[bits2],[bits2]])
-        multi_bits =np.array([[bits2]])
-        #multi_bits[0]=[]
-        #osr=1
-
-        #pdb.set_trace()
-        gen=NR_signal_studio()
-        chip1=ht_chip()
-        chip2=ht_chip()
-        analyser=signal_analyser()
-
-        chip1.IOS.Members['A']=gen.IOS.Members['Z']
-        analyser.IOS.Members['in']=chip1.IOS.Members['Z']
-        chip2.IOS.Members['A']=chip1.IOS.Members['Z']
-
-        gen.IOS.Members['A'].Data=BW
-        gen.IOS.Members['B'].Data=self.osr
-        gen.IOS.Members['C'].Data=self.BWP
-        gen.IOS.Members['D'].Data=self.QAM
-        gen.IOS.Members['E'].Data=multi_bits
-
-        gen.run_gen()
-        
-        fs=gen.s_struct['Fs']
-        #factor=int(2**4/1)
-        Fs=fs*self.factor
-        #Fc=1.5e9
-        #Fc=983040000
-        chip1.IOS.Members['B'].Data=Fs
-        chip1.IOS.Members['C'].Data=self.Fc
-
-        chip2.IOS.Members['B'].Data=fs
-        chip2.IOS.Members['C'].Data=-self.Fc
-
-        analyser.fs=Fs
-        analyser.nsamp=gen.NFFT_debug*self.factor
-        analyser.window=True
-        analyser.annotations = ['SFDR','SNR','SNDR','THD']
-
-        loop=1
-
-        if loop==1:
-            self.res_loop("AM",5,10,gen,chip1,chip2,Fs,fs,self.Fc,BW)
+        if self.loop:
+            self.res_loop("AM",5,10,self.gen,self.chip1,self.chip2,self.Fs,self._fs,self.Fc,self.BW)
         else:
 
-            self.calc_EVM(gen,gen.IOS.Members['Z'])
+            # No analysis ibn run method
+            self.calc_EVM(self.gen,self.gen.IOS.Members['Z'])
 
-            chip1.run()
+            self.chip1.run()
 
-            analyser.run()
-            a=self.plot_PSD(chip1.IOS.Members['Z'].Data,100,Fs,sum(abs(BW)),self.Fc)
+            self.analyser.run()
+            # No plot is run method
+            a=self.plot_PSD(self.chip1.IOS.Members['Z'].Data,100,self.Fs,sum(abs(self.BW)),self.Fc)
             #a=self.plot_PSD(sig,100,fs)
-            chip2.run()
-            self.calc_EVM(gen,chip2.IOS.Members['Z']) 
-            a=self.plot_PSD(chip2.IOS.Members['Z'].Data,100,fs)
+            self.chip2.run()
 
-
-        #pdb.set_trace()
-        print("tst")
-  
+            # No postporicessing in run method
+            self.calc_EVM(self.gen,self.chip2.IOS.Members['Z']) 
+            # No plotting in run method 
+            a=self.plot_PSD(self.chip2.IOS.Members['Z'].Data,100,self._fs)
 
     def run(self,*arg):
         '''Guideline: Define model depencies of executions in `run` method.
@@ -173,19 +150,33 @@ class ht_testbench(thesdk):
         self.iofile_bundle.Members['Z'].verilog_io_condition_append(cond='&& initdone')
 
 
-    def meas(self,x,Fs):
-        '''Add here documentation        
-        '''
+    def meas(self,**kwargs):
+        """ Method for, yes actually what?
+
+            Parameters
+            ----------
+            x : object 
+                The object to measure 
+            Fs : float
+                 Samplin frequency 
+
+            Example
+            -------
+            meas(x=obj, Fs=somenumber)
+
+        """
+        x=kwargs.get('x')
+        Fs=kwargs.get('Fs')
         #s=x.s_struct["s"]
         s=x[:,1]+1j*x[:,2]
-        f,Pxx=sig.periodogram(s,Fs,return_onesided=False)
+        f,Pxx=sig.periodogram(s,self.Fs,return_onesided=False)
 
         y=Pxx
-        fmin = -Fs/2
-        fmax = Fs/2
+        fmin = -self.Fs/2
+        fmax = self.Fs/2
         L = len(f)
-        n1 = int(round((L-1)/Fs*fmin + (L+1)/2))
-        n2 = int(round((L-1)/Fs * fmax + (L+1)/2))
+        n1 = int(round((L-1)/self.Fs*fmin + (L+1)/2))
+        n2 = int(round((L-1)/self.Fs * fmax + (L+1)/2))
         f_plot = f[n1-1:n2]
         y_plot = y[n1-1:n2]
         plt.figure()
@@ -195,8 +186,9 @@ class ht_testbench(thesdk):
         plt.show()
 
     def res_loop(self,param,low,high,gen,chip_int,chip_decim,Fs,fs,Fc,BW):
-        #pdb.set_trace()
-        org_EVM=self.calc_EVM(gen,gen.IOS.Members['Z'],no_plot=1)[0]
+
+        # NO plottiny and running in the same loop
+        org_EVM=self.calc_EVM(self.gen,self.gen.IOS.Members['Z'],no_plot=1)[0]
         EVMs=[]
         res=np.arange(int(low),int(high)+1)
         org_list=[]
@@ -214,20 +206,19 @@ class ht_testbench(thesdk):
 
             chip_int.run()
 
-            carrier_f,carrier_y,ACLR=self.plot_PSD(chip_int.IOS.Members['Z'].Data,100,Fs,sum(abs(BW)),self.Fc,no_plot=1)
+            carrier_f,carrier_y,ACLR=self.plot_PSD(chip_int.IOS.Members['Z'].Data,100,self.Fs,sum(abs(self.BW)),self.Fc,no_plot=1)
             carrier_f_plot.append(carrier_f)
             carrier_y_plot.append(carrier_y)
             ACLR_list.append(ACLR)
             chip_decim.run()
-            EVM,org_cnstl,cnstl=self.calc_EVM(gen,chip_decim.IOS.Members['Z'],no_plot=1)
+            EVM,org_cnstl,cnstl=self.calc_EVM(self.gen,chip_decim.IOS.Members['Z'],no_plot=1)
             EVMs.append(EVM)
             org_list.append(org_cnstl)
             cnstl_list.append(cnstl)
-            base_f,base_y=self.plot_PSD(chip_decim.IOS.Members['Z'].Data,100,fs,no_plot=1)
+            base_f,base_y=self.plot_PSD(chip_decim.IOS.Members['Z'].Data,100,self._fs,no_plot=1)
             base_f_plot.append(base_f)
             base_f_plot.append(base_f)
             
-        #pdb.set_trace()
         fig,ax=plt.subplots()
         for i in range(0,len(carrier_f_plot)):
             plt.plot(carrier_f_plot[i],carrier_y_plot[i],label=str(int(res[i]))+" bits")
@@ -306,11 +297,8 @@ class ht_testbench(thesdk):
         noverlap = round(Lsegm * overlap_perc/100)
         win=sig.tukey(Lsegm,param)
         f,Pxx=sig.welch(s,Fs,win,Lsegm,noverlap=noverlap,detrend=False)
-
         
         y=10*np.log10(Pxx/max(Pxx))
-
-
         
         L = len(f)
         n1 = round((L-1)/Fs*fmin + (L+1)/2)
@@ -366,23 +354,23 @@ class ht_testbench(thesdk):
 
     def calc_EVM(self,gen,sig,no_plot=0):
 
-        gen.IOS.Members['F']=sig
-        gen.run_dem()
-        gen.run_EVM()
-        print(gen.EVM)
+        self.gen.IOS.Members['F']=sig
+        self.gen.run_dem()
+        self.gen.run_EVM()
+        print(self.gen.EVM)
 
         if no_plot==0:
-            for i in range(0,gen.BW.size):
-               for j in range(0,len(gen.BWP[i])):
-                   if  gen.EVM[i].any():
-                       if gen.EVM[i][j]!=0:
+            for i in range(0,self.gen.BW.size):
+               for j in range(0,len(self.gen.BWP[i])):
+                   if  self.gen.EVM[i].any():
+                       if self.gen.EVM[i][j]!=0:
                            plt.figure()
-                           plt.plot(gen.rxDataSymbols[i][j].real,gen.rxDataSymbols[i][j].imag,'o')
-                           plt.plot(gen.cnstl[i][j].real,gen.cnstl[i][j].imag,'o')
+                           plt.plot(self.gen.rxDataSymbols[i][j].real,self.gen.rxDataSymbols[i][j].imag,'o')
+                           plt.plot(self.gen.cnstl[i][j].real,self.gen.cnstl[i][j].imag,'o')
                            plt.title("Carrier "+str(i+1)+", frame "+str(j+1))
                            plt.show(block=False)
 
-        return gen.EVM, gen.cnstl,gen.rxDataSymbols
+        return self.gen.EVM, self.gen.cnstl,self.gen.rxDataSymbols
 
 
 if __name__=="__main__":
@@ -398,8 +386,9 @@ if __name__=="__main__":
     # or provide control for paramaters through invogation parameters.
     test.BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
     test.QAM="64QAM"
+    test.loop = True
 
-
+    # Then run it
     test.run()
     input()
 
