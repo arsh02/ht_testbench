@@ -35,28 +35,27 @@ import scipy.interpolate as inter
 import plot_format
 plot_format.set_style('isscc')
 
-class ht_testbench(rtl,spice,thesdk):
+class ht_testbench(thesdk):
     @property
     def _classfile(self):
         return os.path.dirname(os.path.realpath(__file__)) + "/"+__name__
 
     def __init__(self,*arg): 
-       
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
         self.proplist = [ 'Rs' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
-        self.vdd = 1.0
         self.IOS=Bundle()
         self.model='py';             # Can be set externally, but is not propagated
         self.par= False              # By default, no parallel processing
         self.queue= []               # By default, no parallel processing
-        self.IOS.Members['control_write']= IO() 
-        # File for control is created in controller
-
-
+        # These are the parameters. 
+        #self.BWP=np.array([[[4,7,0,1]]])
+        #self.BW=np.array([200e6])
+        #self.mu=[0,0]
+        #self.QAM="64QAM"
 
     def init(self):
-        pass #Currently nohing to add
+        pass #Currently nothing to add
 
     def main(self):
         '''Guideline. Isolate python processing to main method.
@@ -69,8 +68,8 @@ class ht_testbench(rtl,spice,thesdk):
 
         '''
         #BWP=np.array([[[0,14,0,1],[0,14,0,1]],[[0,14,0,1],[1,14,0,1],[2,14,0,1]]])  #[mu, symbols, BW_low(0...1),BW_high(0...1)>BW_low]
-        BWP=np.array([[[4,7,0,1]]])
-        #BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
+        #BWP=np.array([[[4,7,0,1]]])
+        BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
         BW=np.array([200e6])
         #BW=np.array([200e6,200e6])
         mu=[0,0]
@@ -163,6 +162,8 @@ class ht_testbench(rtl,spice,thesdk):
 
 
     def meas(self,x,Fs):
+        '''Add here documentation        
+        '''
         #s=x.s_struct["s"]
         s=x[:,1]+1j*x[:,2]
         f,Pxx=sig.periodogram(s,Fs,return_onesided=False)
@@ -184,6 +185,8 @@ class ht_testbench(rtl,spice,thesdk):
 
 
     def plot_PSD(self,x,a,*arg):
+        '''Add here documentation        
+        '''
         BW=0
         if len(arg)>=1:
             Fs=int(arg[0])
@@ -296,42 +299,11 @@ if __name__=="__main__":
     from  ht_testbench import *
     from  ht_testbench.controller import controller as ht_testbench_controller
     import pdb
-  
+
     test=ht_testbench()
+
+    # Set testbench parameters here for some basic test
+    # You may write additional simulation sctipts to other files
+    # or provide control for paramaters through invogation parameters.
     test.run()
-
-    #np.savetxt('signal.csv',test.s_struct["s"],delimiter=',')
-
-    #plt.figure()
-    #plt.plot(s[:,0],s[:,1])
-    #plt.plot(s[:,0],s[:,2])
-    #plt.show(block=False)
-    
-    #pdb.set_trace()
-    #plt.figure()
-    #S=np.fft.fft(s[:,1])
-    #freq=np.fft.fftfreq(len(S))*Fs
-    #plt.magnitude_spectrum(np.abs(S),Fs=Fs)
-    #plt.show(block=False)
-
-        
-    #plt.figure()
-    #plt.plot(sig[:,0],sig[:,1])
-    #plt.plot(sig[:,0],sig[:,2])
-    #plt.show(block=False)
-
-    #print(test.EVM)
-    #for i in range(0,BW.size):
-    #   for j in range(0,len(BWP[i])):
-    #       if  test.EVM[i].any():
-    #           if test.EVM[i][j]!=0:
-    #               plt.figure()
-    #               plt.plot(test.rxDataSymbols[i][j].real,test.rxDataSymbols[i][j].imag,'o')
-    #               plt.plot(test.cnstl[i][j].real,test.cnstl[i][j].imag,'o')
-    #               plt.title("Carrier "+str(i+1)+", frame "+str(j+1))
-    #               plt.show(block=False)
-    
-    #signal=np.transpose(np.vstack((sig[:,0],sig[:,1]+1j*sig[:,2])))
-    #signal=np.transpose(np.vstack((s[:,0],s[:,1]+1j*s[:,2])))
-    #signal=np.transpose(np.vstack((s[:,0],s[:,1]+s[:,2])))
 
