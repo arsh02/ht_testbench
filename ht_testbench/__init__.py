@@ -1,11 +1,9 @@
 """
-========
-Inverter
-========
+=================================
+Hattrick Testbench (ht_testbench)
+=================================
 
-
-Inverter model template The System Development Kit
-Used as a template for all TheSyDeKick Entities.
+Testbench for Hatrick transmitter system
 
 Current docstring documentation style is Numpy
 https://numpydoc.readthedocs.io/en/latest/format.html
@@ -49,10 +47,6 @@ class ht_testbench(rtl,spice,thesdk):
         self.Rs =  100e6;            # Sampling frequency
         self.vdd = 1.0
         self.IOS=Bundle()
-        #self.IOS.Members['A']=IO() # Pointer for input data
-        #self.IOS.Members['B']=IO() # Pointer for input data
-        #self.IOS.Members['C']=IO() # Pointer for input data
-        #self.IOS.Members['Z']= IO()
         self.model='py';             # Can be set externally, but is not propagated
         self.par= False              # By default, no parallel processing
         self.queue= []               # By default, no parallel processing
@@ -97,20 +91,15 @@ class ht_testbench(rtl,spice,thesdk):
         #multi_bits[0]=[]
         osr=1
 
-
-
         #pdb.set_trace()
         gen=NR_signal_studio()
         chip1=ht_chip()
         chip2=ht_chip()
         analyser=signal_analyser()
 
-
-
         chip1.IOS.Members['A']=gen.IOS.Members['Z']
         analyser.IOS.Members['in']=chip1.IOS.Members['Z']
         chip2.IOS.Members['A']=chip1.IOS.Members['Z']
-
 
         gen.IOS.Members['A'].Data=BW
         gen.IOS.Members['B'].Data=osr
@@ -152,6 +141,7 @@ class ht_testbench(rtl,spice,thesdk):
             chip2.run()
             self.calc_EVM(gen,chip2.IOS.Members['Z']) 
             a=self.plot_PSD(chip2.IOS.Members['Z'].Data,100,fs)
+
 
         #pdb.set_trace()
         print("tst")
