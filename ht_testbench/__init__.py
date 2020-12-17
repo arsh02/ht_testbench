@@ -51,6 +51,9 @@ class ht_testbench(thesdk):
         # These are the parameters. 
         self.BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
         self.QAM="64QAM"
+        self.osr=1
+        self.Fc=983040000
+        self.factor=int(2**4/1)
         #self.BWP=np.array([[[4,7,0,1]]])
         #self.BW=np.array([200e6])
         #self.mu=[0,0]
@@ -90,7 +93,7 @@ class ht_testbench(thesdk):
         #multi_bits =np.array([[bits2],[bits2]])
         multi_bits =np.array([[bits2]])
         #multi_bits[0]=[]
-        osr=1
+        #osr=1
 
         #pdb.set_trace()
         gen=NR_signal_studio()
@@ -103,7 +106,7 @@ class ht_testbench(thesdk):
         chip2.IOS.Members['A']=chip1.IOS.Members['Z']
 
         gen.IOS.Members['A'].Data=BW
-        gen.IOS.Members['B'].Data=osr
+        gen.IOS.Members['B'].Data=self.osr
         gen.IOS.Members['C'].Data=self.BWP
         gen.IOS.Members['D'].Data=self.QAM
         gen.IOS.Members['E'].Data=multi_bits
@@ -111,25 +114,25 @@ class ht_testbench(thesdk):
         gen.run_gen()
         
         fs=gen.s_struct['Fs']
-        factor=int(2**4/1)
-        Fs=fs*factor
+        #factor=int(2**4/1)
+        Fs=fs*self.factor
         #Fc=1.5e9
-        Fc=983040000
+        #Fc=983040000
         chip1.IOS.Members['B'].Data=Fs
-        chip1.IOS.Members['C'].Data=Fc
+        chip1.IOS.Members['C'].Data=self.Fc
 
         chip2.IOS.Members['B'].Data=fs
-        chip2.IOS.Members['C'].Data=-Fc
+        chip2.IOS.Members['C'].Data=-self.Fc
 
         analyser.fs=Fs
-        analyser.nsamp=gen.NFFT_debug*factor
+        analyser.nsamp=gen.NFFT_debug*self.factor
         analyser.window=True
         analyser.annotations = ['SFDR','SNR','SNDR','THD']
 
         loop=1
 
         if loop==1:
-            self.res_loop("AM",5,10,gen,chip1,chip2,Fs,fs,Fc,BW)
+            self.res_loop("AM",5,10,gen,chip1,chip2,Fs,fs,self.Fc,BW)
         else:
 
             self.calc_EVM(gen,gen.IOS.Members['Z'])
@@ -137,7 +140,7 @@ class ht_testbench(thesdk):
             chip1.run()
 
             analyser.run()
-            a=self.plot_PSD(chip1.IOS.Members['Z'].Data,100,Fs,sum(abs(BW)),Fc)
+            a=self.plot_PSD(chip1.IOS.Members['Z'].Data,100,Fs,sum(abs(BW)),self.Fc)
             #a=self.plot_PSD(sig,100,fs)
             chip2.run()
             self.calc_EVM(gen,chip2.IOS.Members['Z']) 
@@ -211,7 +214,7 @@ class ht_testbench(thesdk):
 
             chip_int.run()
 
-            carrier_f,carrier_y,ACLR=self.plot_PSD(chip_int.IOS.Members['Z'].Data,100,Fs,sum(abs(BW)),Fc,no_plot=1)
+            carrier_f,carrier_y,ACLR=self.plot_PSD(chip_int.IOS.Members['Z'].Data,100,Fs,sum(abs(BW)),self.Fc,no_plot=1)
             carrier_f_plot.append(carrier_f)
             carrier_y_plot.append(carrier_y)
             ACLR_list.append(ACLR)
@@ -282,9 +285,9 @@ class ht_testbench(thesdk):
         
         if len(arg)>=3:
             BW=int(arg[1])
-            Fc=int(arg[2])
+            self.Fc=int(arg[2])
 
-        #s=x.NRfilter(Fs,s,BW,x.osr)
+        #s=x.NRfilter(Fs,s,BW,x.self.osr)
         Lsegm_perc = 10
         Fs_given = 0
         plot_color = 'k'
@@ -327,27 +330,27 @@ class ht_testbench(thesdk):
             ACLR=[]
             matrix=np.transpose(np.vstack((f,Pxx)))
             matrix=matrix[matrix[:,0].argsort()]
-            l=(np.abs(matrix[:,0]-(Fc-0.5*BW))).argmin()
-            h=(np.abs(matrix[:,0]-(Fc+0.5*BW))).argmin()
+            l=(np.abs(matrix[:,0]-(self.Fc-0.5*BW))).argmin()
+            h=(np.abs(matrix[:,0]-(self.Fc+0.5*BW))).argmin()
             chpow=np.mean(matrix[l:h,1])
 
             ncarrier=(max(f)-min(f))/BW
-            if ncarrier>=5 and max(f)>Fc+2.5*BW and min(f)<Fc-2.5*BW:
+            if ncarrier>=5 and max(f)>self.Fc+2.5*BW and min(f)<self.Fc-2.5*BW:
                 ncarrier=5
-            elif ncarrier>=3 and max(f)>=Fc+1.5*BW and min(f)<=Fc-1.5*BW:
+            elif ncarrier>=3 and max(f)>=self.Fc+1.5*BW and min(f)<=self.Fc-1.5*BW:
                 ncarrier=3
             else:
                 ncarrier=0
 
             for i in range(-int(np.floor(ncarrier/2)),int(np.floor(ncarrier/2)+1)):
-                l=(np.abs(matrix[:,0]-(Fc+(i-0.5)*BW))).argmin()
-                h=(np.abs(matrix[:,0]-(Fc+(i+0.5)*BW))).argmin()
+                l=(np.abs(matrix[:,0]-(self.Fc+(i-0.5)*BW))).argmin()
+                h=(np.abs(matrix[:,0]-(self.Fc+(i+0.5)*BW))).argmin()
                 ac=np.mean(matrix[l:h,1])/chpow
                 ACLR.append(10*np.log10(ac))
-                #ax.bar((Fc+i*BW)/(10**6),10*np.log10(ac),BW/(10**6))
+                #ax.bar((self.Fc+i*BW)/(10**6),10*np.log10(ac),BW/(10**6))
                 if no_plot==0:
-                    ax.hlines(10*np.log10(ac),(Fc+(i-0.5)*BW)/(10**6),(Fc+(i+0.5)*BW)/(10**6),label=str(ac),colors='r',zorder=10)
-                    ax.text(x=(Fc+(i-0.5)*BW)/(10**6),y=10*np.log10(ac)+3,s=str(round(10*np.log10(ac),2)),fontsize='small',color='r')
+                    ax.hlines(10*np.log10(ac),(self.Fc+(i-0.5)*BW)/(10**6),(self.Fc+(i+0.5)*BW)/(10**6),label=str(ac),colors='r',zorder=10)
+                    ax.text(x=(self.Fc+(i-0.5)*BW)/(10**6),y=10*np.log10(ac)+3,s=str(round(10*np.log10(ac),2)),fontsize='small',color='r')
         if no_plot==0:
             plt.show(block=False)
         if no_plot==0:
