@@ -8,6 +8,7 @@
 
 .. automodule:: ht_testbench
    :members:
+   :special-members: __init__
    :undoc-members:
 
 
