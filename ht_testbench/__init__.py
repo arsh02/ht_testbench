@@ -45,10 +45,10 @@ class ht_testbench(thesdk):
         return os.path.dirname(os.path.realpath(__file__)) + "/"+__name__
 
     def __init__(self,*arg): 
-        """
-        Attributes 
-        ----------
+        """ The attributes and paremeters of the class
 
+        Attributes
+        ----------
         Rs : float
              Sampling frequency
 
@@ -145,7 +145,6 @@ class ht_testbench(thesdk):
         '''Guideline: Define model depencies of executions in `run` method.
 
         '''
-        pass
         if len(arg)>0:
             self.par=True      #flag for parallel processing
             self.queue=arg[0]  #multiprocessing.queue as the first argument
@@ -159,9 +158,10 @@ class ht_testbench(thesdk):
             ----------
             x : array_like 
                 What is this
+
             Example
             -------
-            meas(x=obj, Fs=somenumber)
+            meas(x=obj)
 
         """
         x=kwargs.get('x')
@@ -384,7 +384,8 @@ if __name__=="__main__":
     # or provide control for paramaters through invogation parameters.
     test.BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
     test.QAM="64QAM"
-    test.loop = True
+    test.loop = False
+    test.init()
 
     # Then run it
     test.run()
