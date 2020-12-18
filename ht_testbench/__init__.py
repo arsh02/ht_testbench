@@ -15,7 +15,6 @@ and in every way we are getting better and better :).
 
 Initially written by Marko Kosunen, marko.kosunen@aalto.fi, 2017.
 
-
 """
 
 import os
@@ -185,7 +184,7 @@ class ht_testbench(thesdk):
 
     def res_loop(self,param,low,high,gen,chip_int,chip_decim,Fs,fs,Fc,BW):
 
-        # NO plottiny and running in the same loop
+        # NO plotting and running in the same loop
         org_EVM=self.calc_EVM(self.gen,self.gen.IOS.Members['Z'],no_plot=1)[0]
         EVMs=[]
         res=np.arange(int(low),int(high)+1)
@@ -196,6 +195,9 @@ class ht_testbench(thesdk):
         base_f_plot=[]
         base_y_plot=[]
         ACLR_list=[]
+        org_bits=gen.gen_bits
+        dem_bits=[]
+        # Main loop
         for i in range(0,int(high)-int(low)+1):
             if param=="AM":
                 chip_int.am_res=res[i]
@@ -210,6 +212,7 @@ class ht_testbench(thesdk):
             ACLR_list.append(ACLR)
             chip_decim.run()
             EVM,org_cnstl,cnstl=self.calc_EVM(self.gen,chip_decim.IOS.Members['Z'],no_plot=1)
+            dem_bits.append(gen.dem_bits)
             EVMs.append(EVM)
             org_list.append(org_cnstl)
             cnstl_list.append(cnstl)
@@ -237,12 +240,43 @@ class ht_testbench(thesdk):
         plt.ylabel("EVM [%]")
         plt.legend()
         plt.show(block=False)
+        fig,ax=plt.subplots()
+        pdb.set_trace()
+        for i in range(0,len(org_bits)):
+            error_vec=[]
+            for j in range(0,len(dem_bits)):
+                er=(dem_bits[j][i][0]==org_bits[i][0])
+                er=len(er[er==False])
+                error_vec.append((er/len(org_bits[i][0]))*100)
+            pdb.set_trace()
+            error_vec=np.array(error_vec)
+            error_vec[error_vec==0]=-10
+            plt.plot(res,error_vec,label=str(int(i+1))+" carrier")
+        plt.grid(b=True)
+        plt.title("Bit Error")
+        plt.xlabel("# resolution bits")
+        plt.ylabel("BER [%]")
+        plt.legend()
+        plt.show(block=False)
+
+#        fig,ax=plt.subplots()
+#        #pdb.set_trace()
+#        for i in range(0,len(EVMs[0])):
+#            plt.plot(res,(EVMs[:,i]*100)/org_EVM[i],label=str(int(i+1))+" carrier")
+#        plt.grid(b=True)
+#        plt.title("EVM/ EVM of generator")
+#        plt.xlabel("# bits")
+#        plt.ylabel("EVM / EVM ")
+#        plt.legend()
+#        plt.show(block=False)
+#
         #pdb.set_trace()
 
         fig,ax=plt.subplots()
-        if len(ACLR_list)>=3:
-            plt.plot(res,(np.array(ACLR_list).T[1]+np.array(ACLR_list).T[3])/2,label="Next to carrier")
-        if len(ACLR_list)>=5:
+        if len(ACLR_list[0])==3:
+            plt.plot(res,(np.array(ACLR_list).T[0]+np.array(ACLR_list).T[2])/2,label="Next to carrier")
+        if len(ACLR_list[0])>=5:
+            plt.plot(res,(np.array(ACLR_list).T[1]+np.array(ACLR_list).T[3])/2,label="Next to carrier")            
             plt.plot(res,(np.array(ACLR_list).T[0]+np.array(ACLR_list).T[4])/2,label="Over one")
 
     def plot_PSD(self,x,a,*arg):
@@ -294,7 +328,7 @@ class ht_testbench(thesdk):
         Lsegm = round(len(s)*Lsegm_perc/100)
         noverlap = round(Lsegm * overlap_perc/100)
         win=sig.tukey(Lsegm,param)
-        f,Pxx=sig.welch(s,Fs,win,Lsegm,noverlap=noverlap,detrend=False)
+        f,Pxx=sig.welch(np.real(s),Fs,win,Lsegm,noverlap=noverlap,detrend=False, return_onesided=True)
         
         y=10*np.log10(Pxx/max(Pxx))
         
