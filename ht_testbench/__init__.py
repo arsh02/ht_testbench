@@ -54,20 +54,25 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs' ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
         self.IOS = Bundle()
         self.model = 'py';             # Can be set externally, but is not propagated
         self.par = False              # By default, no parallel processing
         self.queue = []               # By default, no parallel processing
         # These are the parameters. 
-        self.BWP = np.array([[[4,7,0,1]],[[4,7,0,1]]])
+        self.BWP = np.array([[[4,7,0,1]]])
         self.QAM = "64QAM"
         self.osr = 1
         self.Fc = 983040000
         self.factor = int(2**4/1)
         self.BW = np.array([200e6])
         self.multi_bits = np.array([[np.random.randint(2,size=4752*6)]])
+        self.am_resolution_tran=10
+        self.phase_resolution_tran=10
+        self.am_resolution_rec=10
+        self.phase_resolution_rec=10
+        self.modulation='cartesian'  # cartesian , polar , outphasing , multi_outphasing 
         self.loop = True
 
         self.init()
@@ -76,38 +81,24 @@ class ht_testbench(thesdk):
         ''' Initialize the structure here. This can be called again if needed.
              
         '''
-        self.gen=NR_signal_studio()
+        pdb.set_trace()
+        self.gen=NR_signal_generator(self)
         
-        # These should not be input signals but parameters
-        self.gen.IOS.Members['A'].Data=self.BW
-        self.gen.IOS.Members['B'].Data=self.osr
-        self.gen.IOS.Members['C'].Data=self.BWP
-        self.gen.IOS.Members['D'].Data=self.QAM
-        self.gen.IOS.Members['E'].Data=self.multi_bits
 
-        self.gen.run_gen()  # This should not be here but in main or run.
-        self._fs=self.gen.s_struct['Fs']
-        self.Fs=self._fs*self.factor
-        self.chip1=ht_chip()
-        self.chip2=ht_chip()
+        self.chip_transmitter=ht_chip()
+        self.chip_transmitter.init_params(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran )
+        self.chip_receiver=ht_chip()
+        self.chip_receiver.init_params(Fc=self.Fc,modulation=self.modulation,factor=(1/self.factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec )
+
         self.analyser=signal_analyser()
 
         #IO connections. No parameters here.
-        self.chip1.IOS.Members['A']=self.gen.IOS.Members['Z']
-        self.analyser.IOS.Members['in']=self.chip1.IOS.Members['Z']
-        self.chip2.IOS.Members['A']=self.chip1.IOS.Members['Z']
+        self.chip_transmitter.IOS.Members['in']=self.gen.IOS.Members['out']
+        self.analyser.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
+        self.chip_receiver.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
+        self.gen.IOS.Members['in_dem']=self.chip_receiver.IOS.Members['out']
+        #self.gen.IOS.Members['in_dem']=self.gen.IOS.Members['out']
 
-
-        self.chip1.IOS.Members['B'].Data=self.Fs
-        self.chip1.IOS.Members['C'].Data=self.Fc
-
-        self.chip2.IOS.Members['B'].Data=self._fs
-        self.chip2.IOS.Members['C'].Data=-self.Fc
-
-        self.analyser.fs=self.Fs
-        self.analyser.nsamp=self.gen.NFFT_debug*self.factor
-        self.analyser.window=True
-        self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
 
     def main(self):
         '''Guideline. Isolate python processing to main method.
@@ -119,26 +110,37 @@ class ht_testbench(thesdk):
         3) Assign local variable to output
 
         '''
+        self.gen.run_gen()
+        self.chip_transmitter.run()
+        self.Fs= self.gen.s_struct['Fs']*self.factor
+        self.analyser.fs=self.gen.s_struct['Fs']*self.factor
+        self.analyser.nsamp=self.gen.NFFT_debug*self.factor
+        self.analyser.window=True
+        self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
 
-        if self.loop:
-            self.res_loop("AM",5,10,self.gen,self.chip1,self.chip2,self.Fs,self._fs,self.Fc,self.BW)
-        else:
-
-            # No analysis ibn run method
-            self.calc_EVM(self.gen,self.gen.IOS.Members['Z'])
-
-            self.chip1.run()
-
-            self.analyser.run()
-            # No plot is run method
-            a=self.plot_PSD(self.chip1.IOS.Members['Z'].Data,100,self.Fs,sum(abs(self.BW)),self.Fc)
-            #a=self.plot_PSD(sig,100,fs)
-            self.chip2.run()
-
-            # No postporicessing in run method
-            self.calc_EVM(self.gen,self.chip2.IOS.Members['Z']) 
-            # No plotting in run method 
-            a=self.plot_PSD(self.chip2.IOS.Members['Z'].Data,100,self._fs)
+        self.analyser.run()
+        self.chip_receiver.run()
+        self.gen.run_dem()
+        self.gen.run_EVM()
+#        if self.loop:
+#            self.res_loop("AM",5,10,self.gen,self.chip_transmitter,self.chip_receiver,self.Fs,self._fs,self.Fc,self.BW)
+#        else:
+#
+#            # No analysis ibn run method
+#            self.calc_EVM(self.gen,self.gen.IOS.Members['Z'])
+#
+#            self.chip_transmitter.run()
+#
+#            self.analyser.run()
+#            # No plot is run method
+#            a=self.plot_PSD(self.chip_transmitter.IOS.Members['Z'].Data,100,self.Fs,sum(abs(self.BW)),self.Fc)
+#            #a=self.plot_PSD(sig,100,fs)
+#            self.chip_receiver.run()
+#
+#            # No postporicessing in run method
+#            self.calc_EVM(self.gen,self.chip_receiver.IOS.Members['Z']) 
+#            # No plotting in run method 
+#            a=self.plot_PSD(self.chip_receiver.IOS.Members['Z'].Data,100,self._fs)
 
     def run(self,*arg):
         '''Guideline: Define model depencies of executions in `run` method.
@@ -278,10 +280,6 @@ class ht_testbench(thesdk):
         if len(ACLR_list[0])>=5:
             plt.plot(res,(np.array(ACLR_list).T[1]+np.array(ACLR_list).T[3])/2,label="Next to carrier")            
             plt.plot(res,(np.array(ACLR_list).T[0]+np.array(ACLR_list).T[4])/2,label="Over one")
-
-    def plot_PSD(self,x,a,*arg):
-        '''Add here documentation        
-        '''
         plt.grid(b=True)
         plt.title("ACLR")
         plt.xlabel("# bits")
@@ -292,105 +290,108 @@ class ht_testbench(thesdk):
         a=4
 
 
-    def plot_PSD(self,x,a,*arg,no_plot=0):
-        BW=0
-        if len(arg)>=1:
-            Fs=int(arg[0])
-            #s=x.s_struct["s"]
-            #s=x[:,1]+x[:,2]
-            s=x[:,1]+1j*x[:,2]
-            #BW=x.BW[0]
-        else:
-            Fs = int(Fs)
-            #s=x.s_struct["s"]
-            s=x[:,1]+1j*x[:,2]
-            #BW=x.BW
-        
-        if len(arg)>=3:
-            BW=int(arg[1])
-            self.Fc=int(arg[2])
+#    def plot_PSD(self,x,a,*arg,no_plot=0):
+#        BW=0
+#        if len(arg)>=1:
+#            Fs=int(arg[0])
+#            #s=x.s_struct["s"]
+#            #s=x[:,1]+x[:,2]
+#            s=x[:,1]+1j*x[:,2]
+#            #BW=x.BW[0]
+#        else:
+#            Fs = int(Fs)
+#            #s=x.s_struct["s"]
+#            s=x[:,1]+1j*x[:,2]
+#            #BW=x.BW
+#        
+#        if len(arg)>=3:
+#            BW=int(arg[1])
+#            self.Fc=int(arg[2])
+#
+#        #s=x.NRfilter(Fs,s,BW,x.self.osr)
+#        Lsegm_perc = 10
+#        Fs_given = 0
+#        plot_color = 'k'
+#        win_type = 'tukey'
+#        param = 1
+#        overlap_perc = 50
+#
+#        Fs_given = 1
+#        
+#        fmin = -Fs/2
+#        fmax = Fs/2
+#
+#        Lsegm_perc = a
+#        a=len(s)
+#        Lsegm = round(len(s)*Lsegm_perc/100)
+#        noverlap = round(Lsegm * overlap_perc/100)
+#        win=sig.tukey(Lsegm,param)
+#        f,Pxx=sig.welch(np.real(s),Fs,win,Lsegm,noverlap=noverlap,detrend=False, return_onesided=True)
+#        
+#        y=10*np.log10(Pxx/max(Pxx))
+#        
+#        L = len(f)
+#        n1 = round((L-1)/Fs*fmin + (L+1)/2)
+#        n2 = round((L-1)/Fs * fmax + (L+1)/2)
+#        f_plot = f[n1-1:n2]
+#        y_plot = y[n1-1:n2]
+#
+#        o=f_plot.argsort()
+#        if no_plot==0:
+#            fig,ax=plt.subplots()
+#            plt.plot(f_plot[o]/(10**6),y_plot[o])
+#            plt.grid(b=True)
+#            plt.title("Signal spectrum")
+#
+#        #pdb.set_trace()
+#        if BW!=0:
+#            ACLR=[]
+#            matrix=np.transpose(np.vstack((f,Pxx)))
+#            matrix=matrix[matrix[:,0].argsort()]
+#            l=(np.abs(matrix[:,0]-(self.Fc-0.5*BW))).argmin()
+#            h=(np.abs(matrix[:,0]-(self.Fc+0.5*BW))).argmin()
+#            chpow=np.mean(matrix[l:h,1])
+#
+#            ncarrier=(max(f)-min(f))/BW
+#            if ncarrier>=5 and max(f)>self.Fc+2.5*BW and min(f)<self.Fc-2.5*BW:
+#                ncarrier=5
+#            elif ncarrier>=3 and max(f)>=self.Fc+1.5*BW and min(f)<=self.Fc-1.5*BW:
+#                ncarrier=3
+#            else:
+#                ncarrier=0
+#
+#            for i in range(-int(np.floor(ncarrier/2)),int(np.floor(ncarrier/2)+1)):
+#                l=(np.abs(matrix[:,0]-(self.Fc+(i-0.5)*BW))).argmin()
+#                h=(np.abs(matrix[:,0]-(self.Fc+(i+0.5)*BW))).argmin()
+#                ac=np.mean(matrix[l:h,1])/chpow
+#                ACLR.append(10*np.log10(ac))
+#                #ax.bar((self.Fc+i*BW)/(10**6),10*np.log10(ac),BW/(10**6))
+#                if no_plot==0:
+#                    ax.hlines(10*np.log10(ac),(self.Fc+(i-0.5)*BW)/(10**6),(self.Fc+(i+0.5)*BW)/(10**6),label=str(ac),colors='r',zorder=10)
+#                    ax.text(x=(self.Fc+(i-0.5)*BW)/(10**6),y=10*np.log10(ac)+3,s=str(round(10*np.log10(ac),2)),fontsize='small',color='r')
+#        if no_plot==0:
+#            plt.show(block=False)
+#        if no_plot==0:
+#            if BW !=0:
+#                return fig, ACLR
+#            return fig
+#        else:
+#            if BW!=0:
+#                return f_plot[o]/(10**6),y_plot[o], ACLR
+#            else:
+#                return f_plot[o]/(10**6),y_plot[o]
+#
 
-        #s=x.NRfilter(Fs,s,BW,x.self.osr)
-        Lsegm_perc = 10
-        Fs_given = 0
-        plot_color = 'k'
-        win_type = 'tukey'
-        param = 1
-        overlap_perc = 50
+    def calc_EVM(self,**kwargs):
 
-        Fs_given = 1
-        
-        fmin = -Fs/2
-        fmax = Fs/2
-
-        Lsegm_perc = a
-        a=len(s)
-        Lsegm = round(len(s)*Lsegm_perc/100)
-        noverlap = round(Lsegm * overlap_perc/100)
-        win=sig.tukey(Lsegm,param)
-        f,Pxx=sig.welch(np.real(s),Fs,win,Lsegm,noverlap=noverlap,detrend=False, return_onesided=True)
-        
-        y=10*np.log10(Pxx/max(Pxx))
-        
-        L = len(f)
-        n1 = round((L-1)/Fs*fmin + (L+1)/2)
-        n2 = round((L-1)/Fs * fmax + (L+1)/2)
-        f_plot = f[n1-1:n2]
-        y_plot = y[n1-1:n2]
-
-        o=f_plot.argsort()
-        if no_plot==0:
-            fig,ax=plt.subplots()
-            plt.plot(f_plot[o]/(10**6),y_plot[o])
-            plt.grid(b=True)
-            plt.title("Signal spectrum")
-
-        #pdb.set_trace()
-        if BW!=0:
-            ACLR=[]
-            matrix=np.transpose(np.vstack((f,Pxx)))
-            matrix=matrix[matrix[:,0].argsort()]
-            l=(np.abs(matrix[:,0]-(self.Fc-0.5*BW))).argmin()
-            h=(np.abs(matrix[:,0]-(self.Fc+0.5*BW))).argmin()
-            chpow=np.mean(matrix[l:h,1])
-
-            ncarrier=(max(f)-min(f))/BW
-            if ncarrier>=5 and max(f)>self.Fc+2.5*BW and min(f)<self.Fc-2.5*BW:
-                ncarrier=5
-            elif ncarrier>=3 and max(f)>=self.Fc+1.5*BW and min(f)<=self.Fc-1.5*BW:
-                ncarrier=3
-            else:
-                ncarrier=0
-
-            for i in range(-int(np.floor(ncarrier/2)),int(np.floor(ncarrier/2)+1)):
-                l=(np.abs(matrix[:,0]-(self.Fc+(i-0.5)*BW))).argmin()
-                h=(np.abs(matrix[:,0]-(self.Fc+(i+0.5)*BW))).argmin()
-                ac=np.mean(matrix[l:h,1])/chpow
-                ACLR.append(10*np.log10(ac))
-                #ax.bar((self.Fc+i*BW)/(10**6),10*np.log10(ac),BW/(10**6))
-                if no_plot==0:
-                    ax.hlines(10*np.log10(ac),(self.Fc+(i-0.5)*BW)/(10**6),(self.Fc+(i+0.5)*BW)/(10**6),label=str(ac),colors='r',zorder=10)
-                    ax.text(x=(self.Fc+(i-0.5)*BW)/(10**6),y=10*np.log10(ac)+3,s=str(round(10*np.log10(ac),2)),fontsize='small',color='r')
-        if no_plot==0:
-            plt.show(block=False)
-        if no_plot==0:
-            if BW !=0:
-                return fig, ACLR
-            return fig
-        else:
-            if BW!=0:
-                return f_plot[o]/(10**6),y_plot[o], ACLR
-            else:
-                return f_plot[o]/(10**6),y_plot[o]
-
-
-    def calc_EVM(self,gen,sig,no_plot=0):
-
-        self.gen.IOS.Members['F']=sig
-        self.gen.run_dem()
-        self.gen.run_EVM()
+        #self.gen.IOS.Members['F']=sig
+        #self.gen.run_dem()
+        #self.gen.run_EVM()
         print(self.gen.EVM)
-
+        no_plot=0
+        if 'no_plot' in kwargs:
+            no_plot=kwargs.get('no_plot')
+        
         if no_plot==0:
             for i in range(0,self.gen.BW.size):
                for j in range(0,len(self.gen.BWP[i])):
