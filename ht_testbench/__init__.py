@@ -54,7 +54,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW' ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
         self.IOS = Bundle()
         self.model = 'py';             # Can be set externally, but is not propagated
@@ -67,7 +67,7 @@ class ht_testbench(thesdk):
         self.Fc = 983040000
         self.factor = int(2**4/1)
         self.BW = np.array([200e6])
-        self.multi_bits = np.array([[np.random.randint(2,size=4752*6)]])
+        self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
         self.am_resolution_tran=10
         self.phase_resolution_tran=10
         self.am_resolution_rec=10
@@ -81,14 +81,14 @@ class ht_testbench(thesdk):
         ''' Initialize the structure here. This can be called again if needed.
              
         '''
-        pdb.set_trace()
+        #pdb.set_trace()
         self.gen=NR_signal_generator(self)
         
 
         self.chip_transmitter=ht_chip()
         self.chip_transmitter.init_params(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran )
         self.chip_receiver=ht_chip()
-        self.chip_receiver.init_params(Fc=self.Fc,modulation=self.modulation,factor=(1/self.factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec )
+        self.chip_receiver.init_params(Fc=-self.Fc,modulation=self.modulation,factor=(1/self.factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec,mode='rec' )
 
         self.analyser=signal_analyser()
 
