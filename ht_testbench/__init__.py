@@ -48,8 +48,32 @@ class ht_testbench(thesdk):
 
         Attributes
         ----------
-        Rs : float
-             Sampling frequency
+        BW : array of integers
+            Bandwidth(s) of carrier(s)
+        BWP : array of arrays
+            Bandwidth part of corresponding carrier. [a,b,c,d]
+            where a=numerology,b=number of OFDM symbols, c=lowest used frequency of bandwidth in %
+            d=highest used frequency of bandwidth in %, 0=<c<d=<1.
+        QAM : string
+            Modulation type for signal generation (BPSK (Not in NR standard), 4QAM, 16QAM, 64QAM or 256QAM)
+        ors : integer
+            Oversampling rate for signal generation
+        Fc : integer
+            Carrier frequency
+        factor : integer
+            Factor for resampling. Preferably 2^x for stabel functionality
+        in_bits: array of arrays
+            Input bits for corresponding carriers
+        am_resolution_tran : integer
+            Number of bits for amplitude resolution of transmitter
+        phase_resolution_tran : integer
+            Number of bits for phase resolution of transmitter
+        am_resolution_rec : integer
+            Number of bits for amplitude resolution of reciever
+        phase_resolution_rec : integer
+            Number of bits for phase resolution of reciever
+        modulation : string
+            Modulation type of transmitter. (cartesian , polar , outphasing , multi_outphasing)
 
         """
 
@@ -73,7 +97,7 @@ class ht_testbench(thesdk):
         self.am_resolution_rec=10
         self.phase_resolution_rec=10
         self.modulation='cartesian'  # cartesian , polar , outphasing , multi_outphasing 
-        self.loop = True
+        #self.loop = True
 
         self.init()
 
@@ -152,114 +176,114 @@ class ht_testbench(thesdk):
         if self.model=='py':
             self.main()
        
-    def meas(self,**kwargs):
-        """ Method for, yes actually what?
-
-            Parameters
-            ----------
-            x : array_like 
-                What is this
-
-            Example
-            -------
-            meas(x=obj)
-
-        """
-        x=kwargs.get('x')
-        #s=x.s_struct["s"]
-        s=x[:,1]+1j*x[:,2]
-        f,Pxx=sig.periodogram(s,self.Fs,return_onesided=False)
-
-        y=Pxx
-        fmin = -self.Fs/2
-        fmax = self.Fs/2
-        L = len(f)
-        n1 = int(round((L-1)/self.Fs*fmin + (L+1)/2))
-        n2 = int(round((L-1)/self.Fs * fmax + (L+1)/2))
-        f_plot = f[n1-1:n2]
-        y_plot = y[n1-1:n2]
-        plt.figure()
-        #plt.pcolormesh(t, f, Sxx)
-        plt.plot(f_plot/(10**6),y_plot)
-        plt.grid()
-        plt.show()
-
-    def res_loop(self,param,low,high,gen,chip_int,chip_decim,Fs,fs,Fc,BW):
-
-        # NO plotting and running in the same loop
-        org_EVM=self.calc_EVM(self.gen,self.gen.IOS.Members['Z'],no_plot=1)[0]
-        EVMs=[]
-        res=np.arange(int(low),int(high)+1)
-        org_list=[]
-        cnstl_list=[]
-        carrier_f_plot=[]
-        carrier_y_plot=[]
-        base_f_plot=[]
-        base_y_plot=[]
-        ACLR_list=[]
-        org_bits=gen.gen_bits
-        dem_bits=[]
-        # Main loop
-        for i in range(0,int(high)-int(low)+1):
-            if param=="AM":
-                chip_int.am_res=res[i]
-            elif param=="phase":
-                chip_int.phase_res=res[i]
-
-            chip_int.run()
-
-            carrier_f,carrier_y,ACLR=self.plot_PSD(chip_int.IOS.Members['Z'].Data,100,self.Fs,sum(abs(self.BW)),self.Fc,no_plot=1)
-            carrier_f_plot.append(carrier_f)
-            carrier_y_plot.append(carrier_y)
-            ACLR_list.append(ACLR)
-            chip_decim.run()
-            EVM,org_cnstl,cnstl=self.calc_EVM(self.gen,chip_decim.IOS.Members['Z'],no_plot=1)
-            dem_bits.append(gen.dem_bits)
-            EVMs.append(EVM)
-            org_list.append(org_cnstl)
-            cnstl_list.append(cnstl)
-            base_f,base_y=self.plot_PSD(chip_decim.IOS.Members['Z'].Data,100,self._fs,no_plot=1)
-            base_f_plot.append(base_f)
-            base_f_plot.append(base_f)
-            
-        fig,ax=plt.subplots()
-        for i in range(0,len(carrier_f_plot)):
-            plt.plot(carrier_f_plot[i],carrier_y_plot[i],label=str(int(res[i]))+" bits")
-        plt.grid(b=True)
-        plt.title("Signal spectrum")
-        plt.xlabel("Frequenzy [MHz]")
-        plt.ylabel("PSD [dB]")
-        plt.legend()
-        plt.show(block=False)
-        #pdb.set_trace()
-        fig,ax=plt.subplots()
-        EVMs=np.conjugate(EVMs)
-        for i in range(0,len(EVMs[0])):
-            plt.plot(res,EVMs[:,i]*100,label=str(int(i+1))+" carrier")
-        plt.grid(b=True)
-        plt.title("EVM")
-        plt.xlabel("# bits")
-        plt.ylabel("EVM [%]")
-        plt.legend()
-        plt.show(block=False)
-        fig,ax=plt.subplots()
-        pdb.set_trace()
-        for i in range(0,len(org_bits)):
-            error_vec=[]
-            for j in range(0,len(dem_bits)):
-                er=(dem_bits[j][i][0]==org_bits[i][0])
-                er=len(er[er==False])
-                error_vec.append((er/len(org_bits[i][0]))*100)
-            pdb.set_trace()
-            error_vec=np.array(error_vec)
-            error_vec[error_vec==0]=-10
-            plt.plot(res,error_vec,label=str(int(i+1))+" carrier")
-        plt.grid(b=True)
-        plt.title("Bit Error")
-        plt.xlabel("# resolution bits")
-        plt.ylabel("BER [%]")
-        plt.legend()
-        plt.show(block=False)
+#    def meas(self,**kwargs):
+#        """ Method for, yes actually what?
+#
+#            Parameters
+#            ----------
+#            x : array_like 
+#                What is this
+#
+#            Example
+#            -------
+#            meas(x=obj)
+#
+#        """
+#        x=kwargs.get('x')
+#        #s=x.s_struct["s"]
+#        s=x[:,1]+1j*x[:,2]
+#        f,Pxx=sig.periodogram(s,self.Fs,return_onesided=False)
+#
+#        y=Pxx
+#        fmin = -self.Fs/2
+#        fmax = self.Fs/2
+#        L = len(f)
+#        n1 = int(round((L-1)/self.Fs*fmin + (L+1)/2))
+#        n2 = int(round((L-1)/self.Fs * fmax + (L+1)/2))
+#        f_plot = f[n1-1:n2]
+#        y_plot = y[n1-1:n2]
+#        plt.figure()
+#        #plt.pcolormesh(t, f, Sxx)
+#        plt.plot(f_plot/(10**6),y_plot)
+#        plt.grid()
+#        plt.show()
+#
+#    def res_loop(self,param,low,high,gen,chip_int,chip_decim,Fs,fs,Fc,BW):
+#
+#        # NO plotting and running in the same loop
+#        org_EVM=self.calc_EVM(self.gen,self.gen.IOS.Members['Z'],no_plot=1)[0]
+#        EVMs=[]
+#        res=np.arange(int(low),int(high)+1)
+#        org_list=[]
+#        cnstl_list=[]
+#        carrier_f_plot=[]
+#        carrier_y_plot=[]
+#        base_f_plot=[]
+#        base_y_plot=[]
+#        ACLR_list=[]
+#        org_bits=gen.gen_bits
+#        dem_bits=[]
+#        # Main loop
+#        for i in range(0,int(high)-int(low)+1):
+#            if param=="AM":
+#                chip_int.am_res=res[i]
+#            elif param=="phase":
+#                chip_int.phase_res=res[i]
+#
+#            chip_int.run()
+#
+#            carrier_f,carrier_y,ACLR=self.plot_PSD(chip_int.IOS.Members['Z'].Data,100,self.Fs,sum(abs(self.BW)),self.Fc,no_plot=1)
+#            carrier_f_plot.append(carrier_f)
+#            carrier_y_plot.append(carrier_y)
+#            ACLR_list.append(ACLR)
+#            chip_decim.run()
+#            EVM,org_cnstl,cnstl=self.calc_EVM(self.gen,chip_decim.IOS.Members['Z'],no_plot=1)
+#            dem_bits.append(gen.dem_bits)
+#            EVMs.append(EVM)
+#            org_list.append(org_cnstl)
+#            cnstl_list.append(cnstl)
+#            base_f,base_y=self.plot_PSD(chip_decim.IOS.Members['Z'].Data,100,self._fs,no_plot=1)
+#            base_f_plot.append(base_f)
+#            base_f_plot.append(base_f)
+#            
+#        fig,ax=plt.subplots()
+#        for i in range(0,len(carrier_f_plot)):
+#            plt.plot(carrier_f_plot[i],carrier_y_plot[i],label=str(int(res[i]))+" bits")
+#        plt.grid(b=True)
+#        plt.title("Signal spectrum")
+#        plt.xlabel("Frequenzy [MHz]")
+#        plt.ylabel("PSD [dB]")
+#        plt.legend()
+#        plt.show(block=False)
+#        #pdb.set_trace()
+#        fig,ax=plt.subplots()
+#        EVMs=np.conjugate(EVMs)
+#        for i in range(0,len(EVMs[0])):
+#            plt.plot(res,EVMs[:,i]*100,label=str(int(i+1))+" carrier")
+#        plt.grid(b=True)
+#        plt.title("EVM")
+#        plt.xlabel("# bits")
+#        plt.ylabel("EVM [%]")
+#        plt.legend()
+#        plt.show(block=False)
+#        fig,ax=plt.subplots()
+#        pdb.set_trace()
+#        for i in range(0,len(org_bits)):
+#            error_vec=[]
+#            for j in range(0,len(dem_bits)):
+#                er=(dem_bits[j][i][0]==org_bits[i][0])
+#                er=len(er[er==False])
+#                error_vec.append((er/len(org_bits[i][0]))*100)
+#            pdb.set_trace()
+#            error_vec=np.array(error_vec)
+#            error_vec[error_vec==0]=-10
+#            plt.plot(res,error_vec,label=str(int(i+1))+" carrier")
+#        plt.grid(b=True)
+#        plt.title("Bit Error")
+#        plt.xlabel("# resolution bits")
+#        plt.ylabel("BER [%]")
+#        plt.legend()
+#        plt.show(block=False)
 
 #        fig,ax=plt.subplots()
 #        #pdb.set_trace()
@@ -274,21 +298,21 @@ class ht_testbench(thesdk):
 #
         #pdb.set_trace()
 
-        fig,ax=plt.subplots()
-        if len(ACLR_list[0])==3:
-            plt.plot(res,(np.array(ACLR_list).T[0]+np.array(ACLR_list).T[2])/2,label="Next to carrier")
-        if len(ACLR_list[0])>=5:
-            plt.plot(res,(np.array(ACLR_list).T[1]+np.array(ACLR_list).T[3])/2,label="Next to carrier")            
-            plt.plot(res,(np.array(ACLR_list).T[0]+np.array(ACLR_list).T[4])/2,label="Over one")
-        plt.grid(b=True)
-        plt.title("ACLR")
-        plt.xlabel("# bits")
-        plt.ylabel("ACLR [dB]")
-        plt.legend()
-        plt.show(block=False)
-
-        a=4
-
+#        fig,ax=plt.subplots()
+#        if len(ACLR_list[0])==3:
+#            plt.plot(res,(np.array(ACLR_list).T[0]+np.array(ACLR_list).T[2])/2,label="Next to carrier")
+#        if len(ACLR_list[0])>=5:
+#            plt.plot(res,(np.array(ACLR_list).T[1]+np.array(ACLR_list).T[3])/2,label="Next to carrier")            
+#            plt.plot(res,(np.array(ACLR_list).T[0]+np.array(ACLR_list).T[4])/2,label="Over one")
+#        plt.grid(b=True)
+#        plt.title("ACLR")
+#        plt.xlabel("# bits")
+#        plt.ylabel("ACLR [dB]")
+#        plt.legend()
+#        plt.show(block=False)
+#
+#        a=4
+#
 
 #    def plot_PSD(self,x,a,*arg,no_plot=0):
 #        BW=0
@@ -383,6 +407,20 @@ class ht_testbench(thesdk):
 #
 
     def calc_EVM(self,**kwargs):
+        """ Method for printing/return EVM and plotting/return constellation points of testbecnch's signal
+
+            Parameters
+            ----------
+            no_plot : binary (0,1) 
+               if 0, constellation points are plotted.
+               if 1, no plotting occures
+
+            Example
+            -------
+            self.calc_EVM(no_plot=1)
+
+        """
+
 
         #self.gen.IOS.Members['F']=sig
         #self.gen.run_dem()
