@@ -91,7 +91,9 @@ class ht_testbench(thesdk):
         self.Fc = 983040000
         self.factor = int(2**4/1)
         self.BW = np.array([200e6])
-        self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
+        #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
+        self.in_bits = np.array([["max"]])
+
         self.am_resolution_tran=10
         self.phase_resolution_tran=10
         self.am_resolution_rec=10
