@@ -144,7 +144,7 @@ class ht_testbench(thesdk):
         self.analyser.window=True
         self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
 
-        self.analyser.run()
+        #self.analyser.run()
         self.chip_receiver.run()
         self.gen.run_dem()
         self.gen.run_EVM()
