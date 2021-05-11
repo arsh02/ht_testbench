@@ -100,7 +100,7 @@ class ht_testbench(thesdk):
         self.phase_resolution_tran=10
         self.am_resolution_rec=10
         self.phase_resolution_rec=10
-        self.modulation='cartesian'  # cartesian , polar , outphasing , multi_outphasing 
+        self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
         #self.loop = True
         self.new_model=True
 
@@ -158,8 +158,10 @@ class ht_testbench(thesdk):
         #self.Fs=self.Fc*self.chip_transmitter.time_resolution_multiplier
         pdb.set_trace()
         self.Fs_orig=self.gen.s_struct['Fs']
-
-        self.Fs= self.gen.s_struct['Fs']*self.factor *self.chip_transmitter.IOS.Members['additional_interp_factor'].Data
+        if self.chip_transmitter.IOS.Members['additional_interp_factor'].Data is not None:
+            self.Fs= self.gen.s_struct['Fs']*self.factor *self.chip_transmitter.IOS.Members['additional_interp_factor'].Data
+        else:
+            self.Fs= self.gen.s_struct['Fs']*self.factor
         #self.analyser.fs=self.gen.s_struct['Fs']*self.factor
         #self.analyser.nsamp=self.gen.NFFT_debug*self.factor
         #self.analyser.window=True
