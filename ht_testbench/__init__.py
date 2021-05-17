@@ -89,7 +89,7 @@ class ht_testbench(thesdk):
         self.BWP = np.array([[[3,7,0,1]]])
         self.QAM = "64QAM"
         self.osr = 1
-        self.Fc =30*10**9
+        self.Fc =1*10**9
         self.time_resolution_multiplier =10
         self.factor = int(2**8/1)
         self.BW = np.array([200e6])
@@ -156,7 +156,7 @@ class ht_testbench(thesdk):
         self.chip_transmitter.init()
         self.chip_transmitter.run()
         #self.Fs=self.Fc*self.chip_transmitter.time_resolution_multiplier
-        pdb.set_trace()
+        #pdb.set_trace()
         self.Fs_orig=self.gen.s_struct['Fs']
         if self.chip_transmitter.IOS.Members['additional_interp_factor'].Data is not None:
             self.Fs= self.gen.s_struct['Fs']*self.factor *self.chip_transmitter.IOS.Members['additional_interp_factor'].Data
