@@ -29,6 +29,7 @@ import scipy.signal as sig
 import matplotlib.pyplot as plt
 from NR_signal_generator import *
 from ht_chip import *
+from receiver import *
 from transmitter_simple import *
 from signal_analyser import *
 import numpy as np
@@ -110,13 +111,12 @@ class ht_testbench(thesdk):
         ''' Initialize the structure here. This can be called again if needed.
              
         '''
-        #pdb.set_trace()
         self.gen=NR_signal_generator(self)
         
         if self.new_model!=True:
             self.chip_transmitter=ht_chip()
             self.chip_transmitter.init_params(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
-            self.chip_receiver=ht_chip()
+            self.chip_receiver=receiver()
             self.chip_receiver.init_params(Fc=-self.Fc,modulation=self.modulation,factor=(1/self.factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec,mode='rec' )
 
 
