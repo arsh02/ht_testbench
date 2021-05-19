@@ -165,8 +165,12 @@ class ht_testbench(thesdk):
         #self.analyser.run()
         self.chip_receiver.run()
         #pdb.set_trace()
+        self.print_log(type='I', msg='Demodulating...')
         self.gen.run_dem()
+        self.print_log(type='I', msg='...Done!')
+        self.print_log(type='I', msg='Calculating_ EVM...')
         self.gen.run_EVM()
+        self.print_log(type='I', msg='...Done!')
 
     def run(self,*arg):
         '''Guideline: Define model depencies of executions in `run` method.
