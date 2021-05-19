@@ -103,41 +103,33 @@ class ht_testbench(thesdk):
         self.phase_resolution_rec=10
         self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
         #self.loop = True
-        self.new_model=True
+        self.new_model = True
 
-        #self.init()
+        self.init()
 
     def init(self):
         ''' Initialize the structure here. This can be called again if needed.
              
         '''
         self.gen=NR_signal_generator(self)
+        self.chip_transmitter=ht_chip(self)
+        self.chip_transmitter.new_model = self.new_model
+        self.chip_transmitter.init(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
         
+        # [TODO] Sort out differences 
         if self.new_model!=True:
-            self.chip_transmitter=ht_chip()
-            self.chip_transmitter.init_params(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
             self.chip_receiver=receiver()
             self.chip_receiver.init_params(Fc=-self.Fc,modulation=self.modulation,factor=(1/self.factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec,mode='rec' )
-
-
-            #IO connections. No parameters here.
-            self.chip_transmitter.IOS.Members['in']=self.gen.IOS.Members['out']
-            #self.analyser.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
-            self.chip_receiver.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
-            self.gen.IOS.Members['in_dem']=self.chip_receiver.IOS.Members['out']
-            #self.gen.IOS.Members['in_dem']=self.gen.IOS.Members['out']
-
         else:
-            self.chip_transmitter=transmitter_simple(self)
-            self.chip_receiver=ht_chip(self)
+            self.chip_receiver=receiver(self)
 
-            self.chip_transmitter.IOS.Members['bb_data_in']=self.gen.IOS.Members['out']
-            #self.analyser.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
-            self.chip_receiver.IOS.Members['t_in']=self.chip_transmitter.IOS.Members['t_out']
-            self.chip_receiver.IOS.Members['sig_in']=self.chip_transmitter.IOS.Members['rf_out']
-            self.chip_receiver.IOS.Members['additional_interp_factor']=self.chip_transmitter.IOS.Members['additional_interp_factor']
-            self.gen.IOS.Members['in_dem']=self.chip_receiver.IOS.Members['out']
-            #self.gen.IOS.Members['in_dem']=self.gen.IOS.Members['out']
+        self.chip_transmitter.IOS.Members['bb_data_in']=self.gen.IOS.Members['out']
+        self.chip_receiver.IOS.Members['t_in']=self.chip_transmitter.IOS.Members['t_out']
+        self.chip_receiver.IOS.Members['sig_in']=self.chip_transmitter.IOS.Members['rf_out']
+        self.chip_receiver.IOS.Members['additional_interp_factor']=self.chip_transmitter.IOS.Members['additional_interp_factor']
+        self.chip_transmitter.IOS.Members['in']=self.gen.IOS.Members['out']
+        self.chip_receiver.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
+        self.gen.IOS.Members['in_dem']=self.chip_receiver.IOS.Members['out']
 
 
 
@@ -152,6 +144,9 @@ class ht_testbench(thesdk):
 
         '''
         self.gen.run_gen()
+        #print(self.gen.IOS.Members['out'].Data)
+        #pdb.set_trace()
+
         #pdb.set_trace()
         self.chip_transmitter.init()
         self.chip_transmitter.run()
@@ -232,6 +227,8 @@ if __name__=="__main__":
 
     # Testbench initialization
     test=ht_testbench()
+    test.new_model = True
+    test.modulation = 'multi_outphasing'
     # Set testbench parameters here for some basic test
     # You may write additional simulation sctipts to other files
     # or provide control for paramaters through invogation parameters.
