@@ -30,7 +30,7 @@ import matplotlib.pyplot as plt
 from NR_signal_generator import *
 from ht_chip import *
 from receiver import *
-from transmitter_simple import *
+#from transmitter_simple import *
 from signal_analyser import *
 import numpy as np
 import scipy.interpolate as inter
@@ -80,7 +80,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'factor' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
         self.IOS = Bundle()
         self.model = 'py';             # Can be set externally, but is not propagated
@@ -114,7 +114,7 @@ class ht_testbench(thesdk):
         self.gen=NR_signal_generator(self)
         self.chip_transmitter=ht_chip(self)
         self.chip_transmitter.new_model = self.new_model
-        self.chip_transmitter.init(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
+        #self.chip_transmitter.init(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
         
         # [TODO] Sort out differences 
         if self.new_model!=True:
@@ -124,11 +124,13 @@ class ht_testbench(thesdk):
             self.chip_receiver=receiver(self)
 
         self.chip_transmitter.IOS.Members['bb_data_in']=self.gen.IOS.Members['out']
-        self.chip_receiver.IOS.Members['t_in']=self.chip_transmitter.IOS.Members['t_out']
+        #self.chip_receiver.IOS.Members['t_in']=self.chip_transmitter.IOS.Members['t_out']
+
         self.chip_receiver.IOS.Members['sig_in']=self.chip_transmitter.IOS.Members['rf_out']
-        self.chip_receiver.IOS.Members['additional_interp_factor']=self.chip_transmitter.IOS.Members['additional_interp_factor']
-        self.chip_transmitter.IOS.Members['in']=self.gen.IOS.Members['out']
-        self.chip_receiver.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
+        
+        #self.chip_receiver.IOS.Members['additional_interp_factor']=self.chip_transmitter.IOS.Members['additional_interp_factor']
+        #self.chip_transmitter.IOS.Members['in']=self.gen.IOS.Members['out']
+        #self.chip_receiver.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
         self.gen.IOS.Members['in_dem']=self.chip_receiver.IOS.Members['out']
 
 
@@ -153,16 +155,25 @@ class ht_testbench(thesdk):
         #self.Fs=self.Fc*self.chip_transmitter.time_resolution_multiplier
         #pdb.set_trace()
         self.Fs_orig=self.gen.s_struct['Fs']
-        if self.chip_transmitter.IOS.Members['additional_interp_factor'].Data is not None:
-            self.Fs= self.gen.s_struct['Fs']*self.factor *self.chip_transmitter.IOS.Members['additional_interp_factor'].Data
-        else:
-            self.Fs= self.gen.s_struct['Fs']*self.factor
+        #This interpolation factor should be calculated from Rs_sim vs Rs_rf
+        #if self.chip_transmitter.IOS.Members['additional_interp_factor'].Data is not None:
+        #    self.Fs= self.gen.s_struct['Fs']*self.factor *self.chip_transmitter.IOS.Members['additional_interp_factor'].Data
+        #else:
+        #    self.Fs= self.gen.s_struct['Fs']*self.factor
         #self.analyser.fs=self.gen.s_struct['Fs']*self.factor
         #self.analyser.nsamp=self.gen.NFFT_debug*self.factor
         #self.analyser.window=True
         #self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
-
+    
+        # Extract the sampling frequencies from the ht_chip
+        self.Rs_bb = self.chip_transmitter.Rs_bb
+        self.Rs_rf = self.chip_transmitter.Rs_rf
+        self.Rs_sim = self.chip_transmitter.Rs_sim
         #self.analyser.run()
+        # [TODO] feed in the simulation sampling frequency from transmitter to the receiver end
+        self.chip_receiver.Rs_bb    = self.Rs_bb
+        self.chip_receiver.Rs_sim   = self.Rs_sim # Currently the receiver uses the higher simulation frequency everywhere
+
         self.chip_receiver.run()
         #pdb.set_trace()
         self.print_log(type='I', msg='Demodulating...')
