@@ -32,6 +32,7 @@ from ht_chip import *
 from receiver import *
 #from transmitter_simple import *
 from signal_analyser import *
+import plot_PSD as plot_PSD
 import numpy as np
 import scipy.interpolate as inter
 import plot_format
@@ -92,7 +93,7 @@ class ht_testbench(thesdk):
         self.osr = 1
         self.Fc =1*10**9
         self.time_resolution_multiplier =10
-        self.factor = int(2**8/1)
+        self.factor = int(2**4/1)
         self.BW = np.array([200e6])
         #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
         self.in_bits = np.array([["max"]])
@@ -105,15 +106,25 @@ class ht_testbench(thesdk):
         #self.loop = True
         self.new_model = True
 
-        self.init()
+        #self.init()
 
     def init(self):
         ''' Initialize the structure here. This can be called again if needed.
              
         '''
+        # Signal Generator Initialization
         self.gen=NR_signal_generator(self)
+        # Transmitter Initialization
         self.chip_transmitter=ht_chip(self)
         self.chip_transmitter.new_model = self.new_model
+        
+        
+        ## SCS Modules
+        #self.interpolator_probe = self.chip_transmitter.scs.interpolator 
+        #scs_converter = self.chip_transmitter.scs.converter
+        ## Phase Modulator
+        #phase_modulator = self.chip_transmitter.phase_modulator
+        
         #self.chip_transmitter.init(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
         
         # [TODO] Sort out differences 
@@ -124,7 +135,13 @@ class ht_testbench(thesdk):
             self.chip_receiver=receiver(self)
 
         self.chip_transmitter.IOS.Members['bb_data_in']=self.gen.IOS.Members['out']
-        #self.chip_receiver.IOS.Members['t_in']=self.chip_transmitter.IOS.Members['t_out']
+        
+        ### Probing to SCS 
+        ## Interpolator out signal
+        #self.interpolator_Iout = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
+        #self.interpolator_Qout = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
+        ## Conversion out signal
+         
 
         self.chip_receiver.IOS.Members['sig_in']=self.chip_transmitter.IOS.Members['rf_out']
         
@@ -145,16 +162,37 @@ class ht_testbench(thesdk):
         3) Assign local variable to output
 
         '''
+        ## connections for the old model
+        #self.chip_transmitter.init()               
+
+        ## Initializing signals
+        interpolator_sig = np.zeros((248845,3))
+        
+        ## Probing to SCS 
+        # Interpolator out signal
+        interpolator_Iout = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
+        interpolator_Qout = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
+        # Conversion out signal
+         
+        
         self.gen.run_gen()
         #print(self.gen.IOS.Members['out'].Data)
+        
         #pdb.set_trace()
-
-        #pdb.set_trace()
-        self.chip_transmitter.init()
+                
+        pdb.set_trace() 
         self.chip_transmitter.run()
+        
+        interpolator_sig[:,1] = interpolator_Iout.Data[:] 
+        interpolator_sig[:,2] = interpolator_Qout.Data[:]
+
+        
         #self.Fs=self.Fc*self.chip_transmitter.time_resolution_multiplier
         #pdb.set_trace()
         self.Fs_orig=self.gen.s_struct['Fs']
+        
+        
+                
         #This interpolation factor should be calculated from Rs_sim vs Rs_rf
         #if self.chip_transmitter.IOS.Members['additional_interp_factor'].Data is not None:
         #    self.Fs= self.gen.s_struct['Fs']*self.factor *self.chip_transmitter.IOS.Members['additional_interp_factor'].Data
@@ -169,7 +207,11 @@ class ht_testbench(thesdk):
         self.Rs_bb = self.chip_transmitter.Rs_bb
         self.Rs_rf = self.chip_transmitter.Rs_rf
         self.Rs_sim = self.chip_transmitter.Rs_sim
+        
         #self.analyser.run()
+        plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb)
+        #I_interp, Fs_interp = plotSpectrum(interpolator_sig[:,1], self.Rs_bb)  
+        
         # [TODO] feed in the simulation sampling frequency from transmitter to the receiver end
         self.chip_receiver.Rs_bb    = self.Rs_bb
         self.chip_receiver.Rs_sim   = self.Rs_sim # Currently the receiver uses the higher simulation frequency everywhere
