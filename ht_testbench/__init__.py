@@ -114,7 +114,8 @@ class ht_testbench(thesdk):
         self.gen=NR_signal_generator(self)
         self.chip_transmitter=ht_chip(self)
         self.chip_transmitter.new_model = self.new_model
-        #self.chip_transmitter.init(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
+        if self.new_model==False:
+            self.chip_transmitter.init(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
         
         # [TODO] Sort out differences 
         if self.new_model!=True:
