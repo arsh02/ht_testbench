@@ -190,8 +190,16 @@ class ht_testbench(thesdk):
         self.chip_transmitter.run()
         
         interpolator_sig = interpolator_Iprobe.Data[:] + 1j*interpolator_Qprobe.Data[:]
-
         
+        converter_sig0 = converter_probe.Data[:,0]
+        converter_sig1 = converter_probe.Data[:,1]
+        converter_sig2 = converter_probe.Data[:,2]
+
+        phase_mod_sig1 = phase_modulator_probe1.Data[:]
+        phase_mod_sig2 = phase_modulator_probe2.Data[:]
+
+        power_amp_sig = power_amp_probe.Data[:]
+
         #self.Fs=self.Fc*self.chip_transmitter.time_resolution_multiplier
         #pdb.set_trace()
         self.Fs_orig=self.gen.s_struct['Fs']
@@ -214,9 +222,21 @@ class ht_testbench(thesdk):
         self.Rs_sim = self.chip_transmitter.Rs_sim
         
         #self.analyser.run()
-        plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
-        timePlot (interpolator_sig.real, self.Rs_bb)  
+        #plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
+        timePlot (signal = interpolator_sig.real, Fs = self.Rs_bb, legend = "Interpolator Out real" )  
+        timePlot (signal = interpolator_sig.imag, Fs = self.Rs_bb, legend = "Interpolator Out imag" )  
         
+        timePlot (signal = converter_sig0, Fs = self.Rs_bb, legend = "Converter out (phi1)" )  
+        timePlot (signal = converter_sig1, Fs = self.Rs_bb, legend = "Converter out (phi2)" )  
+        timePlot (signal = converter_sig2, Fs = self.Rs_bb, legend = "Converter out (Amp)" )  
+
+        timePlot (signal = phase_mod_sig1, Fs = self.Rs_bb, legend = "Phase Modulator out" )  
+        timePlot (signal = phase_mod_sig2, Fs = self.Rs_bb, legend = "Phase Modulator out" ) 
+
+        timePlot (signal = power_amp_sig, Fs = self.Rs_bb, legend = "Power Amplifier out" )  
+
+
+
         # [TODO] feed in the simulation sampling frequency from transmitter to the receiver end
         self.chip_receiver.Rs_bb    = self.Rs_bb
         self.chip_receiver.Rs_sim   = self.Rs_sim # Currently the receiver uses the higher simulation frequency everywhere
@@ -301,11 +321,21 @@ def freqPlot(insig, Fs):
     plt.title("Frequency spectrum")
     plt.xlabel('Fequency (Hz)')
     plt.ylabel('Gain (dB)')
+    plt.legend()
     plt.show(block = False)
     return fig
 
 
-def timePlot(insig, Fs):
+def timePlot(**kwargs):
+
+    if 'signal' in kwargs:
+        insig = kwargs.get('signal', "[]")
+    if 'Fs' in kwargs:
+        Fs = kwargs.get('Fs')
+    if 'legend' in kwargs:
+        legend = kwargs.get('legend')
+
+
 
     n = len(insig)
     Ts = 1/Fs
@@ -314,10 +344,11 @@ def timePlot(insig, Fs):
     t = np.arange(0,T_sig, Ts)
 
     fig = plt.figure()
-    plt.plot(t, insig)
+    plt.plot(t, insig, label = str(legend))
     plt.title("Time domain plot")
     plt.xlabel('Time (s)')
-    plt.ylabel()
+    plt.ylabel('Magnitude')
+    plt.legend(loc = 'upper right')
     plt.show(block= False)
 
     return fig
