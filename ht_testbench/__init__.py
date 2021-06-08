@@ -189,8 +189,7 @@ class ht_testbench(thesdk):
         pdb.set_trace() 
         self.chip_transmitter.run()
         
-        interpolator_sig[:,1] = interpolator_Iprobe.Data[:]  
-        interpolator_sig[:,2] = interpolator_Qprobe.Data[:]
+        interpolator_sig = interpolator_Iprobe.Data[:] + 1j*interpolator_Qprobe.Data[:]
 
         
         #self.Fs=self.Fc*self.chip_transmitter.time_resolution_multiplier
@@ -216,7 +215,7 @@ class ht_testbench(thesdk):
         
         #self.analyser.run()
         plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
-        #plotSpectrum(interpolator_sig, self.Rs_bb)  
+        timePlot (interpolator_sig.real, self.Rs_bb)  
         
         # [TODO] feed in the simulation sampling frequency from transmitter to the receiver end
         self.chip_receiver.Rs_bb    = self.Rs_bb
@@ -281,7 +280,7 @@ class ht_testbench(thesdk):
 
         return self.gen.EVM, self.gen.cnstl,self.gen.rxDataSymbols
 
-def plotSpectrum(insig, Fs):
+def freqPlot(insig, Fs):
 
     n = len(insig)
     k = arange(n)
@@ -303,6 +302,24 @@ def plotSpectrum(insig, Fs):
     plt.xlabel('Fequency (Hz)')
     plt.ylabel('Gain (dB)')
     plt.show(block = False)
+    return fig
+
+
+def timePlot(insig, Fs):
+
+    n = len(insig)
+    Ts = 1/Fs
+    T_sig = n * Ts
+
+    t = np.arange(0,T_sig, Ts)
+
+    fig = plt.figure()
+    plt.plot(t, insig)
+    plt.title("Time domain plot")
+    plt.xlabel('Time (s)')
+    plt.ylabel()
+    plt.show(block= False)
+
     return fig
 
 
