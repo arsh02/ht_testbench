@@ -168,12 +168,18 @@ class ht_testbench(thesdk):
         ## Initializing signals
         interpolator_sig = np.zeros((248845,3))
         
-        ## Probing to SCS 
-        # Interpolator out signal
-        interpolator_Iout = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
-        interpolator_Qout = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
-        # Conversion out signal
-         
+        ## Probing to Modules 
+        # Interpolator probes
+        interpolator_Iprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
+        interpolator_Qprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
+        # Conversion out probes
+        converter_probe = self.chip_transmitter.scs.converter.IOS.Members['sig_out'] 
+        # Phase Modulator probes
+        phase_modulator_probe1 = self.chip_transmitter.phase_modulator.IOS.Members['pm_rf_sig1_out'] 
+        phase_modulator_probe2 = self.chip_transmitter.phase_modulator.IOS.Members['pm_rf_sig2_out'] 
+        # Power Amplifier probes
+        power_amp_probe = self.chip_transmitter.power_amplifier.IOS.Members['pa_rf_sig_out']
+
         
         self.gen.run_gen()
         #print(self.gen.IOS.Members['out'].Data)
@@ -183,8 +189,8 @@ class ht_testbench(thesdk):
         pdb.set_trace() 
         self.chip_transmitter.run()
         
-        interpolator_sig[:,1] = interpolator_Iout.Data[:] 
-        interpolator_sig[:,2] = interpolator_Qout.Data[:]
+        interpolator_sig[:,1] = interpolator_Iprobe.Data[:]  
+        interpolator_sig[:,2] = interpolator_Qprobe.Data[:]
 
         
         #self.Fs=self.Fc*self.chip_transmitter.time_resolution_multiplier
@@ -209,8 +215,8 @@ class ht_testbench(thesdk):
         self.Rs_sim = self.chip_transmitter.Rs_sim
         
         #self.analyser.run()
-        plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb)
-        #I_interp, Fs_interp = plotSpectrum(interpolator_sig[:,1], self.Rs_bb)  
+        plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
+        #plotSpectrum(interpolator_sig, self.Rs_bb)  
         
         # [TODO] feed in the simulation sampling frequency from transmitter to the receiver end
         self.chip_receiver.Rs_bb    = self.Rs_bb
@@ -274,6 +280,30 @@ class ht_testbench(thesdk):
                            plt.show(block=False)
 
         return self.gen.EVM, self.gen.cnstl,self.gen.rxDataSymbols
+
+def plotSpectrum(insig, Fs):
+
+    n = len(insig)
+    k = arange(n)
+
+    T = n/Fs
+    freq = (k/T)
+    freq = freq[range(int(n/2))]
+
+    Y = fft(insig)/n
+    
+    Y = Y[range(int(n/2))]
+    Y_max = np.max(pow(np.abs(Y),2))
+    Y = 10 * np.log10(pow(abs(Y),2)/abs(Y_max))
+    #print(Y)
+
+    fig = plt.figure()
+    plt.plot(freq, Y)
+    plt.title("Frequency spectrum")
+    plt.xlabel('Fequency (Hz)')
+    plt.ylabel('Gain (dB)')
+    plt.show(block = False)
+    return fig
 
 
 if __name__=="__main__":
