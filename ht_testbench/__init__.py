@@ -126,7 +126,9 @@ class ht_testbench(thesdk):
         #phase_modulator = self.chip_transmitter.phase_modulator
         
         #self.chip_transmitter.init(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
-        
+        #if self.new_model==False:
+        #    self.chip_transmitter.init(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
+        #
         # [TODO] Sort out differences 
         if self.new_model!=True:
             self.chip_receiver=receiver()
@@ -235,6 +237,17 @@ class ht_testbench(thesdk):
 
         timePlot (signal = power_amp_sig, Fs = self.Rs_bb, legend = "Power Amplifier out" )  
 
+        freqPlot (signal = interpolator_sig.real, Fs = self.Rs_bb, legend = "Interpolator Out real" )  
+        freqPlot (signal = interpolator_sig.imag, Fs = self.Rs_bb, legend = "Interpolator Out imag" )
+        
+        freqPlot (signal = converter_sig0, Fs = self.Rs_bb, legend = "Converter out (phi1)" )  
+        freqPlot (signal = converter_sig1, Fs = self.Rs_bb, legend = "Converter out (phi2)" )  
+        freqPlot (signal = converter_sig2, Fs = self.Rs_bb, legend = "Converter out (Amp)" )  
+
+        freqPlot (signal = phase_mod_sig1, Fs = self.Rs_bb, legend = "Phase Modulator out" )  
+        freqPlot (signal = phase_mod_sig2, Fs = self.Rs_bb, legend = "Phase Modulator out" ) 
+
+        freqPlot (signal = power_amp_sig, Fs = self.Rs_bb, legend = "Power Amplifier out" )  
 
 
         # [TODO] feed in the simulation sampling frequency from transmitter to the receiver end
@@ -300,7 +313,15 @@ class ht_testbench(thesdk):
 
         return self.gen.EVM, self.gen.cnstl,self.gen.rxDataSymbols
 
-def freqPlot(insig, Fs):
+def freqPlot(**kwargs):
+
+    if 'signal' in kwargs:
+        insig = kwargs.get('signal', "[]")
+    if 'Fs' in kwargs:
+        Fs = kwargs.get('Fs')
+    if 'legend' in kwargs:
+        legend = kwargs.get('legend')
+
 
     n = len(insig)
     k = arange(n)
@@ -317,11 +338,11 @@ def freqPlot(insig, Fs):
     #print(Y)
 
     fig = plt.figure()
-    plt.plot(freq, Y)
+    plt.plot(freq, Y, label = str(legend))
     plt.title("Frequency spectrum")
     plt.xlabel('Fequency (Hz)')
     plt.ylabel('Gain (dB)')
-    plt.legend()
+    plt.legend(loc = 'upper right')
     plt.show(block = False)
     return fig
 
