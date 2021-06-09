@@ -81,7 +81,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'factor' ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs',  'BW','BWP', 'QAM', 'factor' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
         self.IOS = Bundle()
         self.model = 'py';             # Can be set externally, but is not propagated
@@ -117,8 +117,7 @@ class ht_testbench(thesdk):
         # Transmitter Initialization
         self.chip_transmitter=ht_chip(self)
         self.chip_transmitter.new_model = self.new_model
-        
-        
+                
         ## SCS Modules
         #self.interpolator_probe = self.chip_transmitter.scs.interpolator 
         #scs_converter = self.chip_transmitter.scs.converter
@@ -185,11 +184,12 @@ class ht_testbench(thesdk):
         
         self.gen.run_gen()
         #print(self.gen.IOS.Members['out'].Data)
-        
+        self.Rs_bb = self.gen.s_struct["Fs"]
+
         #pdb.set_trace()
                 
         pdb.set_trace() 
-        self.chip_transmitter.run()
+        self.chip_transmitter.run(self)
         
         interpolator_sig = interpolator_Iprobe.Data[:] + 1j*interpolator_Qprobe.Data[:]
         
@@ -219,7 +219,7 @@ class ht_testbench(thesdk):
         #self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
     
         # Extract the sampling frequencies from the ht_chip
-        self.Rs_bb = self.chip_transmitter.Rs_bb
+        #self.Rs_bb = self.chip_transmitter.Rs_bb
         self.Rs_rf = self.chip_transmitter.Rs_rf
         self.Rs_sim = self.chip_transmitter.Rs_sim
         
