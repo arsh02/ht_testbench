@@ -98,6 +98,8 @@ class ht_testbench(thesdk):
         self.BW = np.array([200e6])
 
         self.Rs_bb = 0 # This is the sampling frequency from Rs_bb
+        self.Rs_rf = 0 #
+        self.Rs_sim = 0 #
         #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
         self.in_bits = np.array([["max"]])
 
@@ -197,6 +199,10 @@ class ht_testbench(thesdk):
                 
         pdb.set_trace() 
         self.chip_transmitter.run()
+        # Extract the sampling frequencies after running the transmitter
+        self.Rs_bb = self.chip_transmitter.Rs_bb
+        self.Rs_rf = self.chip_transmitter.Rs_rf
+        self.Rs_sim = self.chip_transmitter.Rs_sim
         
         interpolator_sig = interpolator_Iprobe.Data[:] + 1j*interpolator_Qprobe.Data[:]
         
