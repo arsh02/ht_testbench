@@ -81,7 +81,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'factor' ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'factor','new_model' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
 
         self.IOS = Bundle()
@@ -121,7 +121,7 @@ class ht_testbench(thesdk):
         self.gen=NR_signal_generator(self)
         # Transmitter Initialization
         self.chip_transmitter=ht_chip(self)
-        self.chip_transmitter.new_model = self.new_model
+        #self.chip_transmitter.new_model = self.new_model
         
         
         ## SCS Modules
