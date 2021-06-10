@@ -83,6 +83,7 @@ class ht_testbench(thesdk):
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
         self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'factor' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
+
         self.IOS = Bundle()
         self.model = 'py';             # Can be set externally, but is not propagated
         self.par = False              # By default, no parallel processing
@@ -95,6 +96,8 @@ class ht_testbench(thesdk):
         self.time_resolution_multiplier =10
         self.factor = int(2**4/1)
         self.BW = np.array([200e6])
+
+        self.Rs_bb = 0 # This is the sampling frequency from Rs_bb
         #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
         self.in_bits = np.array([["max"]])
 
@@ -184,6 +187,10 @@ class ht_testbench(thesdk):
 
         
         self.gen.run_gen()
+        self.Rs_bb = self.gen.s_struct['Fs']
+        self.chip_transmitter.Rs_bb = self.Rs_bb # Propagate the rs_bb to the Transmitter
+        print(f"Rs bb that is fed to the transmitter is = {self.Rs_bb}")
+        input("Press to continue")
         #print(self.gen.IOS.Members['out'].Data)
         
         #pdb.set_trace()
