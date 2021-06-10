@@ -228,29 +228,29 @@ class ht_testbench(thesdk):
         
         #self.analyser.run()
         #plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
-        timePlot (signal = interpolator_sig.real, Fs = self.Rs_bb, legend = "Interpolator Out real" )  
-        timePlot (signal = interpolator_sig.imag, Fs = self.Rs_bb, legend = "Interpolator Out imag" )  
+        timePlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
+        timePlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )  
         
-        timePlot (signal = converter_sig0, Fs = self.Rs_bb, legend = "Converter out (phi1)" )  
-        timePlot (signal = converter_sig1, Fs = self.Rs_bb, legend = "Converter out (phi2)" )  
-        timePlot (signal = converter_sig2, Fs = self.Rs_bb, legend = "Converter out (Amp)" )  
+        timePlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
+        timePlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
+        timePlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
 
-        timePlot (signal = phase_mod_sig1, Fs = self.Rs_bb, legend = "Phase Modulator out" )  
-        timePlot (signal = phase_mod_sig2, Fs = self.Rs_bb, legend = "Phase Modulator out" ) 
+        timePlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
+        timePlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" ) 
 
-        timePlot (signal = power_amp_sig, Fs = self.Rs_bb, legend = "Power Amplifier out" )  
+        timePlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
 
-        freqPlot (signal = interpolator_sig.real, Fs = self.Rs_bb, legend = "Interpolator Out real" )  
-        freqPlot (signal = interpolator_sig.imag, Fs = self.Rs_bb, legend = "Interpolator Out imag" )
+        freqPlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
+        freqPlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )
         
-        freqPlot (signal = converter_sig0, Fs = self.Rs_bb, legend = "Converter out (phi1)" )  
-        freqPlot (signal = converter_sig1, Fs = self.Rs_bb, legend = "Converter out (phi2)" )  
-        freqPlot (signal = converter_sig2, Fs = self.Rs_bb, legend = "Converter out (Amp)" )  
+        freqPlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
+        freqPlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
+        freqPlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
 
-        freqPlot (signal = phase_mod_sig1, Fs = self.Rs_bb, legend = "Phase Modulator out" )  
-        freqPlot (signal = phase_mod_sig2, Fs = self.Rs_bb, legend = "Phase Modulator out" ) 
+        freqPlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
+        freqPlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" ) 
 
-        freqPlot (signal = power_amp_sig, Fs = self.Rs_bb, legend = "Power Amplifier out" )  
+        freqPlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
 
 
         # [TODO] feed in the simulation sampling frequency from transmitter to the receiver end
