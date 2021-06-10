@@ -196,7 +196,9 @@ class ht_testbench(thesdk):
         print(f"Rs bb that is fed to the transmitter is = {self.Rs_bb}")
         input("Press to continue")
         #print(self.gen.IOS.Members['out'].Data)
-        
+        self.Rs_bb = self.gen.s_struct["Fs"]
+        self.chip_transmitter.Rs_bb = self.Rs_bb
+
         #pdb.set_trace()
                 
         pdb.set_trace() 
@@ -212,6 +214,9 @@ class ht_testbench(thesdk):
             converter_sig0 = converter_probe.Data[:,0]
             converter_sig1 = converter_probe.Data[:,1]
             converter_sig2 = converter_probe.Data[:,2]
+       
+
+
 
             phase_mod_sig1 = phase_modulator_probe1.Data[:]
             phase_mod_sig2 = phase_modulator_probe2.Data[:]
@@ -235,7 +240,7 @@ class ht_testbench(thesdk):
         #self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
     
         # Extract the sampling frequencies from the ht_chip
-        self.Rs_bb = self.chip_transmitter.Rs_bb
+        #self.Rs_bb = self.chip_transmitter.Rs_bb
         self.Rs_rf = self.chip_transmitter.Rs_rf
         self.Rs_sim = self.chip_transmitter.Rs_sim
         
