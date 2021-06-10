@@ -185,12 +185,15 @@ class ht_testbench(thesdk):
         self.gen.run_gen()
         #print(self.gen.IOS.Members['out'].Data)
         self.Rs_bb = self.gen.s_struct["Fs"]
+        self.chip_transmitter.Rs_bb = self.Rs_bb
 
         #pdb.set_trace()
                 
         pdb.set_trace() 
-        self.chip_transmitter.run(self)
-        
+        self.chip_transmitter.run()
+       
+
+
         interpolator_sig = interpolator_Iprobe.Data[:] + 1j*interpolator_Qprobe.Data[:]
         
         converter_sig0 = converter_probe.Data[:,0]
