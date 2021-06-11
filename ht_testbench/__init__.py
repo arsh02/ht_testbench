@@ -195,16 +195,11 @@ class ht_testbench(thesdk):
         self.chip_transmitter.Rs_bb = self.Rs_bb # Propagate the rs_bb to the Transmitter
         print(f"Rs bb that is fed to the transmitter is = {self.Rs_bb}")
         input("Press to continue")
-        #print(self.gen.IOS.Members['out'].Data)
-        self.Rs_bb = self.gen.s_struct["Fs"]
-        self.chip_transmitter.Rs_bb = self.Rs_bb
 
-        #pdb.set_trace()
-                
-        pdb.set_trace() 
+        self.chip_transmitter.Rs_bb = self.Rs_bb
         self.chip_transmitter.run()
+
         # Extract the sampling frequencies after running the transmitter
-        self.Rs_bb = self.chip_transmitter.Rs_bb
         self.Rs_rf = self.chip_transmitter.Rs_rf
         self.Rs_sim = self.chip_transmitter.Rs_sim
         
@@ -223,26 +218,10 @@ class ht_testbench(thesdk):
 
             power_amp_sig = power_amp_probe.Data[:]
 
-        #self.Fs=self.Fc*self.chip_transmitter.time_resolution_multiplier
-        #pdb.set_trace()
-        self.Fs_orig=self.gen.s_struct['Fs']
-        
-        
-                
-        #This interpolation factor should be calculated from Rs_sim vs Rs_rf
-        #if self.chip_transmitter.IOS.Members['additional_interp_factor'].Data is not None:
-        #    self.Fs= self.gen.s_struct['Fs']*self.factor *self.chip_transmitter.IOS.Members['additional_interp_factor'].Data
-        #else:
-        #    self.Fs= self.gen.s_struct['Fs']*self.factor
         #self.analyser.fs=self.gen.s_struct['Fs']*self.factor
         #self.analyser.nsamp=self.gen.NFFT_debug*self.factor
         #self.analyser.window=True
         #self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
-    
-        # Extract the sampling frequencies from the ht_chip
-        #self.Rs_bb = self.chip_transmitter.Rs_bb
-        self.Rs_rf = self.chip_transmitter.Rs_rf
-        self.Rs_sim = self.chip_transmitter.Rs_sim
         
         #self.analyser.run()
         #plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
@@ -274,7 +253,7 @@ class ht_testbench(thesdk):
               
 
 
-        # [TODO] feed in the simulation sampling frequency from transmitter to the receiver end
+        # Feed in the simulation sampling frequency from transmitter to the receiver end
         self.chip_receiver.Rs_bb    = self.Rs_bb
         self.chip_receiver.Rs_sim   = self.Rs_sim # Currently the receiver uses the higher simulation frequency everywhere
 
