@@ -37,7 +37,7 @@ import numpy as np
 import scipy.interpolate as inter
 import plot_format
 plot_format.set_style('isscc')
-plt.rcParams['figure.figsize'] = (3.2,2.3)
+#plt.rcParams['figure.figsize'] = (3.2,2.3)
 
 class ht_testbench(thesdk):
     """
@@ -223,28 +223,30 @@ class ht_testbench(thesdk):
         #self.analyser.run()
        #plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
         if self.new_model==True:
-            timePlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
-            timePlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )  
-            
-            timePlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
-            timePlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
-            timePlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
+            #timePlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
+            #timePlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )  
+            #
+            #timePlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
+            #timePlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
+            #timePlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
 
-            timePlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
-            timePlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" ) 
+            #timePlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
+            #timePlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" ) 
 
-            timePlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
+            #timePlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
 
-            freqPlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
-            freqPlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )
-            
-            freqPlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
-            freqPlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
-            freqPlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
+            plot_PSD.plot_PSD(signal= converter_sig0, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (phi1)")
 
-            freqPlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
-            freqPlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" )
-            freqPlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
+            #freqPlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
+            #freqPlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )
+            #
+            #freqPlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
+            #freqPlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
+            #freqPlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
+
+            #freqPlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
+            #freqPlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" )
+            #freqPlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
 
         
         else:
