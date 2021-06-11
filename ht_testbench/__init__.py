@@ -37,6 +37,7 @@ import numpy as np
 import scipy.interpolate as inter
 import plot_format
 plot_format.set_style('isscc')
+plt.rcParams['figure.figsize'] = (3.2,2.3)
 
 class ht_testbench(thesdk):
     """
@@ -341,6 +342,7 @@ def freqPlot(**kwargs):
 
     fig = plt.figure()
     plt.plot(freq, Y, label = str(legend))
+    plt.ylim(-100,10)
     plt.title("Frequency spectrum")
     plt.xlabel('Fequency (Hz)')
     plt.ylabel('Gain (dB)')
