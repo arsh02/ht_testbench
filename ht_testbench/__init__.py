@@ -236,8 +236,18 @@ class ht_testbench(thesdk):
 
             timePlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
 
-            
+            plot_PSD.plot_PSD(signal= interpolator_sig.real, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out real")
+            plot_PSD.plot_PSD(signal= interpolator_sig.imag, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out imag")
+
             plot_PSD.plot_PSD(signal= converter_sig0, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (phi1)")
+            plot_PSD.plot_PSD(signal= converter_sig1, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (phi2)")
+            plot_PSD.plot_PSD(signal= converter_sig2, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (Amp)")
+
+            plot_PSD.plot_PSD(signal= phase_mod_sig1, Fc= 0, Fs= self.Rs_sim, double_sided = False, legend = "Phase Modulator out")
+            plot_PSD.plot_PSD(signal= phase_mod_sig2, Fc= 0, Fs= self.Rs_sim, double_sided = False, legend = "Phase Modulator out")
+            
+            plot_PSD.plot_PSD(signal= power_amp_sig, Fc= 0, Fs= self.Rs_sim, double_sided = False, legend = "Power Amplifier out")
+
 
             #freqPlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
             #freqPlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )
