@@ -33,6 +33,7 @@ from receiver import *
 #from transmitter_simple import *
 from signal_analyser import *
 import plot_PSD as plot_PSD
+import csv
 import numpy as np
 import scipy.interpolate as inter
 import plot_format
@@ -219,22 +220,23 @@ class ht_testbench(thesdk):
         #self.analyser.nsamp=self.gen.NFFT_debug*self.factor
         #self.analyser.window=True
         #self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
-        
+        pdb.set_trace() 
+        write_to_file(dir = os.getcwd(), f_name= 'interpolator_sig_real', f_data = interpolator_sig.real)
         #self.analyser.run()
-       #plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
         if self.new_model==True:
-            #timePlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
-            #timePlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )  
-            #
-            #timePlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
-            #timePlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
-            #timePlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
+            timePlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
+            timePlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )  
+            
+            timePlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
+            timePlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
+            timePlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
 
-            #timePlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
-            #timePlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" ) 
+            timePlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
+            timePlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" ) 
 
-            #timePlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
+            timePlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
 
+            
             plot_PSD.plot_PSD(signal= converter_sig0, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (phi1)")
 
             #freqPlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
@@ -379,6 +381,28 @@ def timePlot(**kwargs):
     plt.show(block= False)
 
     return fig
+
+
+def write_to_file(**kwargs):
+
+    if 'dir' in kwargs:
+        dir = kwargs.get('dir', "os.getcwd()")
+    if 'f_name' in kwargs:
+        f_name = kwargs.get('f_name', "sim")
+
+    data = kwargs.get('f_data', "[]")
+
+    if not os.path.exists(dir+"/../"+str(f_name)):
+        os.mkdir(dir+"/../"+str(f_name))
+    else:
+        print("Directory", "/../" +str(f_name), "already exists")
+
+    path = dir + "/../" +str(f_name) + "/"
+
+    with open(path + str(f_name)+ '.csv', 'w') as f:
+        writer = csv.writer(f)
+        writer.writerow(data)
+        
 
 
 if __name__=="__main__":
