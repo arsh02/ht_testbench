@@ -204,6 +204,7 @@ class ht_testbench(thesdk):
         pdb.set_trace() 
         self.chip_transmitter.run()
         # Extract the sampling frequencies after running the transmitter
+        pdb.set_trace()
         self.Rs_bb = self.chip_transmitter.Rs_bb
         self.Rs_rf = self.chip_transmitter.Rs_rf
         self.Rs_sim = self.chip_transmitter.Rs_sim
@@ -225,7 +226,7 @@ class ht_testbench(thesdk):
 
         #self.Fs=self.Fc*self.chip_transmitter.time_resolution_multiplier
         #pdb.set_trace()
-        self.Fs_orig=self.gen.s_struct['Fs']
+        
         
         
                 
@@ -245,6 +246,7 @@ class ht_testbench(thesdk):
         self.Rs_sim = self.chip_transmitter.Rs_sim
         
         #self.analyser.run()
+        pdb.set_trace()
         #plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
         if self.new_model==True:
             timePlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
@@ -269,7 +271,28 @@ class ht_testbench(thesdk):
             freqPlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
             freqPlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" )
         else:
-            pass
+            timePlot (signal = self.chip_transmitter.s_interpolator[:,1], Fs = self.Rs_rf, legend = "OLD Interpolator Out real" )  
+            timePlot (signal = self.chip_transmitter.s_interpolator[:,2], Fs = self.Rs_rf, legend = "OLD Interpolator Out imag" )  
+            
+            timePlot (signal = self.chip_transmitter.phi1, Fs = self.Rs_rf, legend = "OLD Converter out (phi1)" )  
+            timePlot (signal = self.chip_transmitter.phi2 , Fs = self.Rs_rf, legend = "OLD Converter out (phi2)" )  
+            timePlot (signal = self.chip_transmitter.amplitude_out , Fs = self.Rs_rf, legend = "OLD Converter out (Amp)" )  
+
+            timePlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
+            timePlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" ) 
+
+            timePlot (signal =self.chip_transmitter.s[:,1] , Fs = self.Rs_sim, legend = "OLD Power Amplifier out" )  
+
+            freqPlot (signal = self.chip_transmitter.s_interpolator[:,1], Fs = self.Rs_rf, legend = "OLD Interpolator Out real" )  
+            freqPlot (signal = self.chip_transmitter.s_interpolator[:,2], Fs = self.Rs_rf, legend = "OLD Interpolator Out imag" )
+            
+            freqPlot (signal = self.chip_transmitter.phi1, Fs = self.Rs_rf, legend = "OLD Converter out (phi1)" )  
+            freqPlot (signal = self.chip_transmitter.phi2, Fs = self.Rs_rf, legend = "OLD Converter out (phi2)" )  
+            freqPlot (signal = self.chip_transmitter.amplitude_out, Fs = self.Rs_rf, legend = "OLD Converter out (Amp)" )  
+
+            freqPlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
+            freqPlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )
+
 
               
 
