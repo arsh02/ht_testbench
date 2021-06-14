@@ -137,6 +137,7 @@ class ht_testbench(thesdk):
         #
         # [TODO] Sort out differences 
         if self.new_model!=True:
+            self.gen.include_time_vector=1
             self.chip_receiver=receiver()
             self.chip_receiver.init_params(Fc=-self.Fc,modulation=self.modulation,factor=(1/self.factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec,mode='rec' )
         else:
@@ -178,15 +179,16 @@ class ht_testbench(thesdk):
         
         ## Probing to Modules 
         # Interpolator probes
-        interpolator_Iprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
-        interpolator_Qprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
-        # Conversion out probes
-        converter_probe = self.chip_transmitter.scs.converter.IOS.Members['sig_out'] 
-        # Phase Modulator probes
-        phase_modulator_probe1 = self.chip_transmitter.phase_modulator.IOS.Members['pm_rf_sig1_out'] 
-        phase_modulator_probe2 = self.chip_transmitter.phase_modulator.IOS.Members['pm_rf_sig2_out'] 
-        # Power Amplifier probes
-        power_amp_probe = self.chip_transmitter.power_amplifier.IOS.Members['pa_rf_sig_out']
+        if self.new_model==True:
+            interpolator_Iprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
+            interpolator_Qprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
+            # Conversion out probes
+            converter_probe = self.chip_transmitter.scs.converter.IOS.Members['sig_out'] 
+            # Phase Modulator probes
+            phase_modulator_probe1 = self.chip_transmitter.phase_modulator.IOS.Members['pm_rf_sig1_out'] 
+            phase_modulator_probe2 = self.chip_transmitter.phase_modulator.IOS.Members['pm_rf_sig2_out'] 
+            # Power Amplifier probes
+            power_amp_probe = self.chip_transmitter.power_amplifier.IOS.Members['pa_rf_sig_out']
 
         
         self.gen.run_gen()
@@ -211,10 +213,10 @@ class ht_testbench(thesdk):
 
 
 
-        phase_mod_sig1 = phase_modulator_probe1.Data[:]
-        phase_mod_sig2 = phase_modulator_probe2.Data[:]
+            phase_mod_sig1 = phase_modulator_probe1.Data[:]
+            phase_mod_sig2 = phase_modulator_probe2.Data[:]
 
-        power_amp_sig = power_amp_probe.Data[:]
+            power_amp_sig = power_amp_probe.Data[:]
 
         #self.analyser.fs=self.gen.s_struct['Fs']*self.factor
         #self.analyser.nsamp=self.gen.NFFT_debug*self.factor
@@ -262,7 +264,28 @@ class ht_testbench(thesdk):
 
         
         else:
-            pass
+            timePlot (signal = self.chip_transmitter.s_interpolator[:,1], Fs = self.Rs_rf, legend = "OLD Interpolator Out real" )  
+            timePlot (signal = self.chip_transmitter.s_interpolator[:,2], Fs = self.Rs_rf, legend = "OLD Interpolator Out imag" )  
+            
+            timePlot (signal = self.chip_transmitter.phi1, Fs = self.Rs_rf, legend = "OLD Converter out (phi1)" )  
+            timePlot (signal = self.chip_transmitter.phi2 , Fs = self.Rs_rf, legend = "OLD Converter out (phi2)" )  
+            timePlot (signal = self.chip_transmitter.amplitude_out , Fs = self.Rs_rf, legend = "OLD Converter out (Amp)" )  
+
+            timePlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
+            timePlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" ) 
+
+            timePlot (signal =self.chip_transmitter.s[:,1] , Fs = self.Rs_sim, legend = "OLD Power Amplifier out" )  
+
+            freqPlot (signal = self.chip_transmitter.s_interpolator[:,1], Fs = self.Rs_rf, legend = "OLD Interpolator Out real" )  
+            freqPlot (signal = self.chip_transmitter.s_interpolator[:,2], Fs = self.Rs_rf, legend = "OLD Interpolator Out imag" )
+            
+            freqPlot (signal = self.chip_transmitter.phi1, Fs = self.Rs_rf, legend = "OLD Converter out (phi1)" )  
+            freqPlot (signal = self.chip_transmitter.phi2, Fs = self.Rs_rf, legend = "OLD Converter out (phi2)" )  
+            freqPlot (signal = self.chip_transmitter.amplitude_out, Fs = self.Rs_rf, legend = "OLD Converter out (Amp)" )  
+
+            freqPlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
+            freqPlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )
+
 
                       
 
