@@ -36,6 +36,7 @@ import plot_PSD as plot_PSD
 import csv
 import numpy as np
 import scipy.interpolate as inter
+from scipy import fft as scpy_fft
 import plot_format
 plot_format.set_style('isscc')
 #plt.rcParams['figure.figsize'] = (3.2,2.3)
@@ -240,15 +241,15 @@ class ht_testbench(thesdk):
 
             plot_PSD.plot_PSD(signal= interpolator_sig.real, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out real")
             plot_PSD.plot_PSD(signal= interpolator_sig.imag, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out imag")
-
+            
             plot_PSD.plot_PSD(signal= converter_sig0, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (phi1)")
             plot_PSD.plot_PSD(signal= converter_sig1, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (phi2)")
             plot_PSD.plot_PSD(signal= converter_sig2, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (Amp)")
-
-            plot_PSD.plot_PSD(signal= phase_mod_sig1, Fc= 0, Fs= self.Rs_sim, double_sided = False, legend = "Phase Modulator out")
-            plot_PSD.plot_PSD(signal= phase_mod_sig2, Fc= 0, Fs= self.Rs_sim, double_sided = False, legend = "Phase Modulator out")
             
-            plot_PSD.plot_PSD(signal= power_amp_sig, Fc= 0, Fs= self.Rs_sim, double_sided = False, legend = "Power Amplifier out")
+            plot_PSD.plot_PSD(signal= phase_mod_sig1, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Phase Modulator out")
+            plot_PSD.plot_PSD(signal= phase_mod_sig2, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Phase Modulator out")
+            
+            plot_PSD.plot_PSD(signal= power_amp_sig, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Power Amplifier out")
 
 
             #freqPlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
@@ -257,9 +258,10 @@ class ht_testbench(thesdk):
             #freqPlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
             #freqPlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
             #freqPlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
-
+             
             #freqPlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
             #freqPlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" )
+            
             #freqPlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
 
         
@@ -370,7 +372,7 @@ def freqPlot(**kwargs):
     freq = (k/T)
     freq = freq[range(int(n/2))]
 
-    Y = fft(insig)/n
+    Y = scpy_fft.fft(insig,n, workers= os.cpu_count() )/n
     
     Y = Y[range(int(n/2))]
     Y_max = np.max(pow(np.abs(Y),2))
