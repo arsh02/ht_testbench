@@ -220,7 +220,7 @@ class ht_testbench(thesdk):
         #self.analyser.nsamp=self.gen.NFFT_debug*self.factor
         #self.analyser.window=True
         #self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
-        pdb.set_trace() 
+        #pdb.set_trace() 
         write_to_file(dir = os.getcwd(), f_name= 'interpolator_sig_real', f_data = interpolator_sig.real)
         #self.analyser.run()
         if self.new_model==True:
@@ -396,18 +396,18 @@ def timePlot(**kwargs):
 def write_to_file(**kwargs):
 
     if 'dir' in kwargs:
-        dir = kwargs.get('dir', "os.getcwd()")
+        dir = kwargs.get('dir', os.getcwd())+"/../"
     if 'f_name' in kwargs:
         f_name = kwargs.get('f_name', "sim")
 
     data = kwargs.get('f_data', "[]")
 
-    if not os.path.exists(dir+"/../"+str(f_name)):
-        os.mkdir(dir+"/../"+str(f_name))
+    if not os.path.exists(dir+str(f_name)):
+        os.mkdir(dir+str(f_name))
     else:
-        print("Directory", "/../" +str(f_name), "already exists")
+        print("Directory", dir+str(f_name), "already exists")
 
-    path = dir + "/../" +str(f_name) + "/"
+    path = dir +str(f_name) + "/"
 
     with open(path + str(f_name)+ '.csv', 'w') as f:
         writer = csv.writer(f)
