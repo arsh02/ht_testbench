@@ -361,6 +361,7 @@ def freqPlot(**kwargs):
         insig = kwargs.get('signal', "[]")
     if 'Fs' in kwargs:
         Fs = kwargs.get('Fs')
+    hold_on = kwargs.get('hold_on', False)
     if 'legend' in kwargs:
         legend = kwargs.get('legend')
 
@@ -379,23 +380,25 @@ def freqPlot(**kwargs):
     Y = 10 * np.log10(pow(abs(Y),2)/abs(Y_max))
     #print(Y)
 
-    fig = plt.figure()
     plt.plot(freq, Y, label = str(legend))
     plt.ylim(-100,10)
     plt.title("Frequency spectrum")
     plt.xlabel('Fequency (Hz)')
     plt.ylabel('Gain (dB)')
     plt.legend(loc = 'upper right')
-    plt.show(block = False)
-    return fig
+    if hold_on == False:
+        fig = plt.figure()
+        plt.show(block= False)
+        return fig
 
 
 def timePlot(**kwargs):
 
     if 'signal' in kwargs:
-        insig = kwargs.get('signal', "[]")
+        insig = kwargs.get('signal', [])
     if 'Fs' in kwargs:
         Fs = kwargs.get('Fs')
+    hold_on = kwargs.get('hold_on', False)
     if 'legend' in kwargs:
         legend = kwargs.get('legend')
 
@@ -407,15 +410,15 @@ def timePlot(**kwargs):
 
     t = np.arange(0,T_sig, Ts)
 
-    fig = plt.figure()
     plt.plot(t, insig, label = str(legend))
     plt.title("Time domain plot")
     plt.xlabel('Time (s)')
     plt.ylabel('Magnitude')
     plt.legend(loc = 'upper right')
-    plt.show(block= False)
-
-    return fig
+    if hold_on == False:
+        fig = plt.figure()
+        plt.show(block= False)
+        return fig
 
 
 def write_to_file(**kwargs):
