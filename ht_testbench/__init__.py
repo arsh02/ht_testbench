@@ -33,10 +33,13 @@ from receiver import *
 #from transmitter_simple import *
 from signal_analyser import *
 import plot_PSD as plot_PSD
+import csv
 import numpy as np
 import scipy.interpolate as inter
+from scipy import fft as scpy_fft
 import plot_format
 plot_format.set_style('isscc')
+#plt.rcParams['figure.figsize'] = (3.2,2.3)
 
 class ht_testbench(thesdk):
     """
@@ -98,8 +101,6 @@ class ht_testbench(thesdk):
         self.BW = np.array([200e6])
 
         self.Rs_bb = 0 # This is the sampling frequency from Rs_bb
-        self.Rs_rf = 0 #
-        self.Rs_sim = 0 #
         #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
         self.in_bits = np.array([["max"]])
 
@@ -124,7 +125,8 @@ class ht_testbench(thesdk):
         self.gen=NR_signal_generator(self)
         # Transmitter Initialization
         self.chip_transmitter=ht_chip(self)
-        #self.chip_transmitter.new_model = self.new_model
+        self.chip_transmitter.new_model = self.new_model
+                
         
         
         ## SCS Modules
@@ -201,7 +203,6 @@ class ht_testbench(thesdk):
 
         self.chip_transmitter.Rs_bb = self.Rs_bb
         self.chip_transmitter.run()
-
         # Extract the sampling frequencies after running the transmitter
         self.Rs_rf = self.chip_transmitter.Rs_rf
         self.Rs_sim = self.chip_transmitter.Rs_sim
@@ -225,39 +226,62 @@ class ht_testbench(thesdk):
         #self.analyser.nsamp=self.gen.NFFT_debug*self.factor
         #self.analyser.window=True
         #self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
-        
+        #pdb.set_trace() 
+        write_to_file(dir = os.getcwd(), f_name= 'interpolator_sig_real', f_data = interpolator_sig.real)
         #self.analyser.run()
         #plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
         if self.new_model==True and self.plot_time == True:
             self.print_log(type='I', msg='Doing time plots')
-            timePlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
-            timePlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )  
+
+            timePlot (signal = self.chip_transmitter.s_interpolator[:,1], Fs = self.Rs_rf, legend = "OLD Interpolator Out real" )  
+            timePlot (signal = self.chip_transmitter.s_interpolator[:,2], Fs = self.Rs_rf, legend = "OLD Interpolator Out imag" )  
             
-            timePlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
-            timePlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
-            timePlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
+            timePlot (signal = self.chip_transmitter.phi1, Fs = self.Rs_rf, legend = "OLD Converter out (phi1)" )  
+            timePlot (signal = self.chip_transmitter.phi2 , Fs = self.Rs_rf, legend = "OLD Converter out (phi2)" )  
+            timePlot (signal = self.chip_transmitter.amplitude_out , Fs = self.Rs_rf, legend = "OLD Converter out (Amp)" )  
 
-            timePlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
-            timePlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" ) 
+            timePlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
+            timePlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" ) 
 
-            timePlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
+            timePlot (signal =self.chip_transmitter.s[:,1] , Fs = self.Rs_sim, legend = "OLD Power Amplifier out" )  
 
         if self.new_model==True and self.plot_freq == True:
-            self.print_log(type='I', msg='Doing freq plots')
-            freqPlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
-            freqPlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )
+            self.print_log(type='I', msg='Doing freq plots/PSD')
+            plot_PSD.plot_PSD(signal= interpolator_sig.real, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out real")
+            plot_PSD.plot_PSD(signal= interpolator_sig.imag, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out imag")
             
-            freqPlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
-            freqPlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
-            freqPlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
+            plot_PSD.plot_PSD(signal= converter_sig0, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (phi1)")
+            plot_PSD.plot_PSD(signal= converter_sig1, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (phi2)")
+            plot_PSD.plot_PSD(signal= converter_sig2, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (Amp)")
+            
+            plot_PSD.plot_PSD(signal= phase_mod_sig1, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Phase Modulator out")
+            plot_PSD.plot_PSD(signal= phase_mod_sig2, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Phase Modulator out")
+            
+            plot_PSD.plot_PSD(signal= power_amp_sig, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Power Amplifier out")
 
-            freqPlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
-            freqPlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" )
-        else:
-            pass
 
-              
+            #freqPlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
+            #freqPlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )
+            #
+            #freqPlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
+            #freqPlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
+            #freqPlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
+             
+            #freqPlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
+            #freqPlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" )
+            
+            #freqPlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
 
+            #freqPlot (signal = self.chip_transmitter.s_interpolator[:,1], Fs = self.Rs_rf, legend = "OLD Interpolator Out real" )  
+            #freqPlot (signal = self.chip_transmitter.s_interpolator[:,2], Fs = self.Rs_rf, legend = "OLD Interpolator Out imag" )
+            #
+            #freqPlot (signal = self.chip_transmitter.phi1, Fs = self.Rs_rf, legend = "OLD Converter out (phi1)" )  
+            #freqPlot (signal = self.chip_transmitter.phi2, Fs = self.Rs_rf, legend = "OLD Converter out (phi2)" )  
+            #freqPlot (signal = self.chip_transmitter.amplitude_out, Fs = self.Rs_rf, legend = "OLD Converter out (Amp)" )  
+
+            #freqPlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
+            #freqPlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )
+        
 
         # Feed in the simulation sampling frequency from transmitter to the receiver end
         self.chip_receiver.Rs_bb    = self.Rs_bb
@@ -328,6 +352,7 @@ def freqPlot(**kwargs):
         insig = kwargs.get('signal', "[]")
     if 'Fs' in kwargs:
         Fs = kwargs.get('Fs')
+    hold_on = kwargs.get('hold_on', False)
     if 'legend' in kwargs:
         legend = kwargs.get('legend')
 
@@ -339,29 +364,32 @@ def freqPlot(**kwargs):
     freq = (k/T)
     freq = freq[range(int(n/2))]
 
-    Y = fft(insig)/n
+    Y = scpy_fft.fft(insig,n, workers= os.cpu_count() )/n
     
     Y = Y[range(int(n/2))]
     Y_max = np.max(pow(np.abs(Y),2))
     Y = 10 * np.log10(pow(abs(Y),2)/abs(Y_max))
     #print(Y)
 
-    fig = plt.figure()
     plt.plot(freq, Y, label = str(legend))
+    plt.ylim(-100,10)
     plt.title("Frequency spectrum")
     plt.xlabel('Fequency (Hz)')
     plt.ylabel('Gain (dB)')
     plt.legend(loc = 'upper right')
-    plt.show(block = False)
-    return fig
+    if hold_on == False:
+        fig = plt.figure()
+        plt.show(block= False)
+        return fig
 
 
 def timePlot(**kwargs):
 
     if 'signal' in kwargs:
-        insig = kwargs.get('signal', "[]")
+        insig = kwargs.get('signal', [])
     if 'Fs' in kwargs:
         Fs = kwargs.get('Fs')
+    hold_on = kwargs.get('hold_on', False)
     if 'legend' in kwargs:
         legend = kwargs.get('legend')
 
@@ -373,15 +401,37 @@ def timePlot(**kwargs):
 
     t = np.arange(0,T_sig, Ts)
 
-    fig = plt.figure()
     plt.plot(t, insig, label = str(legend))
     plt.title("Time domain plot")
     plt.xlabel('Time (s)')
     plt.ylabel('Magnitude')
     plt.legend(loc = 'upper right')
-    plt.show(block= False)
+    if hold_on == False:
+        fig = plt.figure()
+        plt.show(block= False)
+        return fig
 
-    return fig
+
+def write_to_file(**kwargs):
+
+    if 'dir' in kwargs:
+        dir = kwargs.get('dir', os.getcwd())+"/../"
+    if 'f_name' in kwargs:
+        f_name = kwargs.get('f_name', "sim")
+
+    data = kwargs.get('f_data', "[]")
+
+    if not os.path.exists(dir+str(f_name)):
+        os.mkdir(dir+str(f_name))
+    else:
+        print("Directory", dir+str(f_name), "already exists")
+
+    path = dir +str(f_name) + "/"
+
+    with open(path + str(f_name)+ '.csv', 'w') as f:
+        writer = csv.writer(f)
+        writer.writerow(data)
+        
 
 
 if __name__=="__main__":
