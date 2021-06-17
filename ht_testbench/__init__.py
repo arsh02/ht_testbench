@@ -110,7 +110,10 @@ class ht_testbench(thesdk):
         self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
         #self.loop = True
         self.new_model = True
-
+        
+        # Flags for plotting
+        self.plot_time = False
+        self.plot_freq = False
         #self.init()
 
     def init(self):
@@ -225,7 +228,8 @@ class ht_testbench(thesdk):
         
         #self.analyser.run()
         #plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
-        if self.new_model==True:
+        if self.new_model==True and self.plot_time == True:
+            self.print_log(type='I', msg='Doing time plots')
             timePlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
             timePlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )  
             
@@ -238,6 +242,8 @@ class ht_testbench(thesdk):
 
             timePlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
 
+        if self.new_model==True and self.plot_freq == True:
+            self.print_log(type='I', msg='Doing freq plots')
             freqPlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
             freqPlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )
             
