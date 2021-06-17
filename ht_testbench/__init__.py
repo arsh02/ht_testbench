@@ -84,7 +84,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'factor','new_model' ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'factor','new_model','Rs_rf_multiplier' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
 
         self.IOS = Bundle()
@@ -109,9 +109,14 @@ class ht_testbench(thesdk):
         self.am_resolution_rec=10
         self.phase_resolution_rec=10
         self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
+
+        self.Rs_rf_multiplier = 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
         #self.loop = True
         self.new_model = True
-
+        
+        # Flags for plotting
+        self.plot_time = False
+        self.plot_freq = False
         #self.init()
 
     def init(self):
@@ -226,19 +231,24 @@ class ht_testbench(thesdk):
         pdb.set_trace() 
         write_to_file(dir = os.getcwd(), f_name= 'interpolator_sig_real', f_data = interpolator_sig.real)
         #self.analyser.run()
-        if self.new_model==True:
-            timePlot (signal = interpolator_sig.real, Fs = self.Rs_rf, legend = "Interpolator Out real" )  
-            timePlot (signal = interpolator_sig.imag, Fs = self.Rs_rf, legend = "Interpolator Out imag" )  
+        #plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
+        if self.new_model==True and self.plot_time == True:
+            self.print_log(type='I', msg='Doing time plots')
+
+            timePlot (signal = self.chip_transmitter.s_interpolator[:,1], Fs = self.Rs_rf, legend = "OLD Interpolator Out real" )  
+            timePlot (signal = self.chip_transmitter.s_interpolator[:,2], Fs = self.Rs_rf, legend = "OLD Interpolator Out imag" )  
             
-            timePlot (signal = converter_sig0, Fs = self.Rs_rf, legend = "Converter out (phi1)" )  
-            timePlot (signal = converter_sig1, Fs = self.Rs_rf, legend = "Converter out (phi2)" )  
-            timePlot (signal = converter_sig2, Fs = self.Rs_rf, legend = "Converter out (Amp)" )  
+            timePlot (signal = self.chip_transmitter.phi1, Fs = self.Rs_rf, legend = "OLD Converter out (phi1)" )  
+            timePlot (signal = self.chip_transmitter.phi2 , Fs = self.Rs_rf, legend = "OLD Converter out (phi2)" )  
+            timePlot (signal = self.chip_transmitter.amplitude_out , Fs = self.Rs_rf, legend = "OLD Converter out (Amp)" )  
 
-            timePlot (signal = phase_mod_sig1, Fs = self.Rs_sim, legend = "Phase Modulator out" )  
-            timePlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" ) 
+            timePlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
+            timePlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" ) 
 
-            timePlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
+            timePlot (signal =self.chip_transmitter.s[:,1] , Fs = self.Rs_sim, legend = "OLD Power Amplifier out" )  
 
+        if self.new_model==True and self.plot_freq == True:
+            self.print_log(type='I', msg='Doing freq plots/PSD')
             plot_PSD.plot_PSD(signal= interpolator_sig.real, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out real")
             plot_PSD.plot_PSD(signal= interpolator_sig.imag, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out imag")
             
@@ -263,6 +273,7 @@ class ht_testbench(thesdk):
             #freqPlot (signal = phase_mod_sig2, Fs = self.Rs_sim, legend = "Phase Modulator out" )
             
             #freqPlot (signal = power_amp_sig, Fs = self.Rs_sim, legend = "Power Amplifier out" )  
+
 
         
         else:
@@ -290,6 +301,7 @@ class ht_testbench(thesdk):
             
             plot_PSD.plot_PSD(signal= self.chip_transmitter.s[:,1], Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "OLD Power Amplifier out")
 
+
             #freqPlot (signal = self.chip_transmitter.s_interpolator[:,1], Fs = self.Rs_rf, legend = "OLD Interpolator Out real" )  
             #freqPlot (signal = self.chip_transmitter.s_interpolator[:,2], Fs = self.Rs_rf, legend = "OLD Interpolator Out imag" )
             #
@@ -297,12 +309,17 @@ class ht_testbench(thesdk):
             #freqPlot (signal = self.chip_transmitter.phi2, Fs = self.Rs_rf, legend = "OLD Converter out (phi2)" )  
             #freqPlot (signal = self.chip_transmitter.amplitude_out, Fs = self.Rs_rf, legend = "OLD Converter out (Amp)" )  
 
+
             #freqPlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
             #freqPlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )
 
 
                       
 
+
+            #freqPlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
+            #freqPlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )
+        
 
         # Feed in the simulation sampling frequency from transmitter to the receiver end
         self.chip_receiver.Rs_bb    = self.Rs_bb
@@ -348,6 +365,7 @@ class ht_testbench(thesdk):
         #self.gen.run_dem()
         #self.gen.run_EVM()
         print(self.gen.EVM)
+        self.print_log(type="I", msg=f"Calculating EVM")
         no_plot=0
         if 'no_plot' in kwargs:
             no_plot=kwargs.get('no_plot')
@@ -475,6 +493,7 @@ if __name__=="__main__":
 
     # Then run it
     test.run()
-    input()
+    test.calc_EVM()
+    input("Press to exit the run")
 
 
