@@ -84,7 +84,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'factor','new_model' ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'factor','new_model','Rs_rf_multiplier' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
 
         self.IOS = Bundle()
@@ -109,6 +109,8 @@ class ht_testbench(thesdk):
         self.am_resolution_rec=10
         self.phase_resolution_rec=10
         self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
+
+        self.Rs_rf_multiplier = 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
         #self.loop = True
         self.new_model = True
         
@@ -327,6 +329,7 @@ class ht_testbench(thesdk):
         #self.gen.run_dem()
         #self.gen.run_EVM()
         print(self.gen.EVM)
+        self.print_log(type="I", msg=f"Calculating EVM")
         no_plot=0
         if 'no_plot' in kwargs:
             no_plot=kwargs.get('no_plot')
@@ -454,6 +457,7 @@ if __name__=="__main__":
 
     # Then run it
     test.run()
-    input()
+    test.calc_EVM()
+    input("Press to exit the run")
 
 
