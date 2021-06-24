@@ -109,12 +109,12 @@ class ht_testbench(thesdk):
         self.phase_resolution_rec=10
         self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
 
-        self.Rs_rf_multiplier = 2**0 #1 #2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
+        self.Rs_rf_multiplier =1#  2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
         #self.loop = True
         self.new_model = True
         
         # Flags for plotting
-        self.plot_time = False #True 
+        self.plot_time = True #True 
         self.plot_freq = True #False
         #self.init()
 
@@ -220,6 +220,7 @@ class ht_testbench(thesdk):
             self.phase_mod_sig2 = phase_modulator_probe2.Data[:]
 
             self.power_amp_sig = power_amp_probe.Data[:]
+            #pdb.set_trace()
            
             self.plot_new_model()
         else:
@@ -302,39 +303,47 @@ class ht_testbench(thesdk):
         return self.gen.EVM, self.gen.cnstl,self.gen.rxDataSymbols
 
     def plot_old_model(self):
-
+        #pdb.set_trace()
         if self.new_model==False and self.plot_time == True:
             self.print_log(type='I', msg='Doing time plots for the old model')
+            n_samples = 100#*self.Rs_rf_multiplier 
+            timePlot(signal =  self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend= " OLD Phase_modulator signal1 out",samples = n_samples) 
+            timePlot(signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend= "OLD Phase_modulator signal2 out",samples = n_samples) 
+            timePlot(signal = self.chip_transmitter.s[:,1], Fs = self.Rs_sim, legend= "OLD PA signal out", samples=n_samples) 
 
-            timePlot (signal = self.chip_transmitter.s_interpolator[:,1], Fs = self.Rs_rf, legend = "OLD Interpolator Out real" )  
-            timePlot (signal = self.chip_transmitter.s_interpolator[:,2], Fs = self.Rs_rf, legend = "OLD Interpolator Out imag" )  
-            
-            timePlot (signal = self.chip_transmitter.phi1, Fs = self.Rs_rf, legend = "OLD Converter out (phi1)" )  
-            timePlot (signal = self.chip_transmitter.phi2 , Fs = self.Rs_rf, legend = "OLD Converter out (phi2)" )  
-            timePlot (signal = self.chip_transmitter.amplitude_out , Fs = self.Rs_rf, legend = "OLD Converter out (Amp)" )  
+            #timePlot (signal = self.chip_transmitter.s_interpolator[:,1], Fs = self.Rs_rf, legend = "OLD Interpolator Out real" )  
+            #timePlot (signal = self.chip_transmitter.s_interpolator[:,2], Fs = self.Rs_rf, legend = "OLD Interpolator Out imag" )  
+            #
+            #timePlot (signal = self.chip_transmitter.phi1, Fs = self.Rs_rf, legend = "OLD Converter out (phi1)" )  
+            #timePlot (signal = self.chip_transmitter.phi2 , Fs = self.Rs_rf, legend = "OLD Converter out (phi2)" )  
+            #timePlot (signal = self.chip_transmitter.amplitude_out , Fs = self.Rs_rf, legend = "OLD Converter out (Amp)" )  
 
-            timePlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
-            timePlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" ) 
+            #timePlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
+            #timePlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" ) 
 
-            timePlot (signal =self.chip_transmitter.s[:,1] , Fs = self.Rs_sim, legend = "OLD Power Amplifier out" )  
+            #timePlot (signal =self.chip_transmitter.s[:,1] , Fs = self.Rs_sim, legend = "OLD Power Amplifier out" )  
 
         if self.new_model == False and self.plot_freq == True:
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_sig1, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out1", zoom_plt=1)
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_sig2, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out2", zoom_plt=1)
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.s[:,1], Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Power Amplifier out", zoom_plt=1)
+
             
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.s_interpolator[:,1], Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Interpolator Out real")
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.s_interpolator[:,2], Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Interpolator Out imag")
-            
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.phi1, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Converter out (phi1)")
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.phi2, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Converter out (phi2)")
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.amplitude_out, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Converter out (Amp)")
-            
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_sig1, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "OLD Phase Modulator out")
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_sig2, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "OLD Phase Modulator out")
-            
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.s[:,1], Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "OLD Power Amplifier out")
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.s_interpolator[:,1], Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Interpolator Out real")
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.s_interpolator[:,2], Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Interpolator Out imag")
+            #
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phi1, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Converter out (phi1)")
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phi2, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Converter out (phi2)")
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.amplitude_out, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Converter out (Amp)")
+            #
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_sig1, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "OLD Phase Modulator out")
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_sig2, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "OLD Phase Modulator out")
+            #
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.s[:,1], Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "OLD Power Amplifier out")
             
 
     def plot_new_model(self):
-
+        #pdb.set_trace()
         if self.new_model == True and self.plot_time == True:
             n_samples = 100*self.Rs_rf_multiplier 
             timePlot(signal = self.phase_mod_sig1, Fs = self.Rs_sim, legend= "Phase_modulator signal1 out",samples = n_samples) 
@@ -358,9 +367,9 @@ class ht_testbench(thesdk):
             #plot_PSD.plot_PSD(signal= power_amp_sig, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "Power Amplifier out")
             #plot_PSD.plot_PSD(signal= power_amp_sig, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Power Amplifier out")
 
-            plot_PSD.plot_PSD(signal= self.phase_mod_sig1, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out1") #, zoom_plt=1)
-            plot_PSD.plot_PSD(signal= self.phase_mod_sig2, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out2") #, zoom_plt=1)
-            plot_PSD.plot_PSD(signal= self.power_amp_sig, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Power Amplifier out") #, zoom_plt=1)
+            plot_PSD.plot_PSD(signal= self.phase_mod_sig1, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out1", zoom_plt=1)
+            plot_PSD.plot_PSD(signal= self.phase_mod_sig2, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out2", zoom_plt=1)
+            plot_PSD.plot_PSD(signal= self.power_amp_sig, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Power Amplifier out", zoom_plt=1)
 
 
 def freqPlot(**kwargs):
@@ -418,14 +427,14 @@ def timePlot(**kwargs):
     T_sig = n * Ts
 
     t = np.arange(0,T_sig, Ts)
-
+    fig = plt.figure()
     plt.plot(t[0:samples], insig[0:samples], label = str(legend))
     plt.title("Time domain plot")
     plt.xlabel('Time (s)')
     plt.ylabel('Magnitude')
     plt.legend(loc = 'upper right')
     if hold_on == False:
-        fig = plt.figure()
+        
         plt.show(block= False)
         return fig
 
