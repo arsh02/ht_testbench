@@ -29,11 +29,17 @@ import scipy.signal as sig
 import matplotlib.pyplot as plt
 from NR_signal_generator import *
 from ht_chip import *
+from receiver import *
+#from transmitter_simple import *
 from signal_analyser import *
+import plot_PSD as plot_PSD
+import csv
 import numpy as np
 import scipy.interpolate as inter
+from scipy import fft as scpy_fft
 import plot_format
 plot_format.set_style('isscc')
+#plt.rcParams['figure.figsize'] = (3.2,2.3)
 
 class ht_testbench(thesdk):
     """
@@ -78,19 +84,22 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'factor','new_model','Rs_rf_multiplier' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
+
         self.IOS = Bundle()
         self.model = 'py';             # Can be set externally, but is not propagated
         self.par = False              # By default, no parallel processing
         self.queue = []               # By default, no parallel processing
         # These are the parameters. 
-        self.BWP = np.array([[[4,7,0,1]]])
+        self.BWP = np.array([[[3,7,0,1]]])
         self.QAM = "64QAM"
         self.osr = 1
-        self.Fc = 983040000
+        self.Fc =1*10**9
         self.factor = int(2**4/1)
         self.BW = np.array([200e6])
+
+        self.Rs_bb = 0 # This is the sampling frequency from Rs_bb
         #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
         self.in_bits = np.array([["max"]])
 
@@ -98,32 +107,64 @@ class ht_testbench(thesdk):
         self.phase_resolution_tran=10
         self.am_resolution_rec=10
         self.phase_resolution_rec=10
-        self.modulation='cartesian'  # cartesian , polar , outphasing , multi_outphasing 
-        #self.loop = True
+        self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
 
-        self.init()
+        self.Rs_rf_multiplier =1#  2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
+        #self.loop = True
+        self.new_model = True
+        
+        # Flags for plotting
+        self.plot_time = True #True 
+        self.plot_freq = True #False
+        #self.init()
 
     def init(self):
         ''' Initialize the structure here. This can be called again if needed.
              
         '''
-        #pdb.set_trace()
+        # Signal Generator Initialization
         self.gen=NR_signal_generator(self)
+        # Transmitter Initialization
+        self.chip_transmitter=ht_chip(self)
+        self.chip_transmitter.new_model = self.new_model
+                
         
+        
+        ## SCS Modules
+        #self.interpolator_probe = self.chip_transmitter.scs.interpolator 
+        #scs_converter = self.chip_transmitter.scs.converter
+        ## Phase Modulator
+        #phase_modulator = self.chip_transmitter.phase_modulator
+        
+        #self.chip_transmitter.init(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
+        #if self.new_model==False:
+        #    self.chip_transmitter.init(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran, mode='tran' )
+        #
+        # [TODO] Sort out differences 
+        if self.new_model!=True:
+            self.gen.include_time_vector=1
+            self.chip_receiver=receiver()
+            self.chip_receiver.init_params(Fc=-self.Fc,modulation=self.modulation,factor=(1/self.factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec,mode='rec' )
+            #self.chip_receiver = receiver(self)
+        else:
+            self.chip_receiver=receiver(self)
 
-        self.chip_transmitter=ht_chip()
-        self.chip_transmitter.init_params(Fc=self.Fc,modulation=self.modulation,factor=self.factor,am_resolution=self.am_resolution_tran,phase_resolution=self.phase_resolution_tran )
-        self.chip_receiver=ht_chip()
-        self.chip_receiver.init_params(Fc=-self.Fc,modulation=self.modulation,factor=(1/self.factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec,mode='rec' )
+        self.chip_transmitter.IOS.Members['bb_data_in']=self.gen.IOS.Members['out']
+        
+        ### Probing to SCS 
+        ## Interpolator out signal
+        #self.interpolator_Iout = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
+        #self.interpolator_Qout = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
+        ## Conversion out signal
+         
 
-        self.analyser=signal_analyser()
-
-        #IO connections. No parameters here.
-        self.chip_transmitter.IOS.Members['in']=self.gen.IOS.Members['out']
-        self.analyser.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
-        self.chip_receiver.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
+        self.chip_receiver.IOS.Members['sig_in']=self.chip_transmitter.IOS.Members['rf_out']
+        
+        #self.chip_receiver.IOS.Members['additional_interp_factor']=self.chip_transmitter.IOS.Members['additional_interp_factor']
+        #self.chip_transmitter.IOS.Members['in']=self.gen.IOS.Members['out']
+        #self.chip_receiver.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
         self.gen.IOS.Members['in_dem']=self.chip_receiver.IOS.Members['out']
-        #self.gen.IOS.Members['in_dem']=self.gen.IOS.Members['out']
+
 
 
     def main(self):
@@ -136,277 +177,90 @@ class ht_testbench(thesdk):
         3) Assign local variable to output
 
         '''
-        self.gen.run_gen()
-        self.chip_transmitter.run()
-        self.Fs= self.gen.s_struct['Fs']*self.factor
-        self.analyser.fs=self.gen.s_struct['Fs']*self.factor
-        self.analyser.nsamp=self.gen.NFFT_debug*self.factor
-        self.analyser.window=True
-        self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
+        ## connections for the old model
+        #self.chip_transmitter.init()               
 
+        ## Initializing signals
+        interpolator_sig = np.zeros((248845,3))
+        
+        ## Probing to Modules 
+        # Interpolator probes
+        if self.new_model==True:
+            interpolator_Iprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
+            interpolator_Qprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
+            # Conversion out probes
+            converter_probe = self.chip_transmitter.scs.converter.IOS.Members['sig_out'] 
+            # Phase Modulator probes
+            phase_modulator_probe1 = self.chip_transmitter.phase_modulator.IOS.Members['pm_rf_sig1_out'] 
+            phase_modulator_probe2 = self.chip_transmitter.phase_modulator.IOS.Members['pm_rf_sig2_out'] 
+            # Power Amplifier probes
+            power_amp_probe = self.chip_transmitter.power_amplifier.IOS.Members['pa_rf_sig_out']
+
+        
+        self.gen.run_gen()
+        self.Rs_bb = self.gen.s_struct['Fs']
+        self.chip_transmitter.Rs_bb = self.Rs_bb # Propagate the rs_bb to the Transmitter
+        print(f"Rs bb that is fed to the transmitter is = {self.Rs_bb}")
+        #input("Press to continue")
+
+        self.chip_transmitter.Rs_bb = self.Rs_bb
+        self.chip_transmitter.run()
+        # Extract the sampling frequencies after running the transmitter
+        self.Rs_rf = self.chip_transmitter.Rs_rf
+        self.Rs_sim = self.chip_transmitter.Rs_sim
+        
+        if self.new_model==True:
+            self. interpolator_sig = interpolator_Iprobe.Data[:] + 1j*interpolator_Qprobe.Data[:]
+            
+            self.converter_sig0 = converter_probe.Data[:,0]
+            self.converter_sig1 = converter_probe.Data[:,1]
+            self.converter_sig2 = converter_probe.Data[:,2]
+
+            self.phase_mod_sig1 = phase_modulator_probe1.Data[:]
+            self.phase_mod_sig2 = phase_modulator_probe2.Data[:]
+
+            self.power_amp_sig = power_amp_probe.Data[:]
+            #pdb.set_trace()
+           
+            self.plot_new_model()
+        else:
+            self.plot_old_model()
+
+        #self.analyser.fs=self.gen.s_struct['Fs']*self.factor
+        #self.analyser.nsamp=self.gen.NFFT_debug*self.factor
+        #self.analyser.window=True
+        #self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
+        #pdb.set_trace() 
+        write_to_file(dir = os.getcwd(), f_name= 'interpolator_sig_real', f_data = interpolator_sig.real)
         #self.analyser.run()
+        #plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
+
+        
+
+
+        # Feed in the simulation sampling frequency from transmitter to the receiver end
+        self.chip_receiver.Rs_bb    = self.Rs_bb
+        self.chip_receiver.Rs_sim   = self.Rs_sim # Currently the receiver uses the higher simulation frequency everywhere
+
         self.chip_receiver.run()
+        #pdb.set_trace()
+        self.print_log(type='I', msg='Demodulating...')
         self.gen.run_dem()
+        self.print_log(type='I', msg='...Done!')
+        self.print_log(type='I', msg='Calculating_ EVM...')
         self.gen.run_EVM()
-#        if self.loop:
-#            self.res_loop("AM",5,10,self.gen,self.chip_transmitter,self.chip_receiver,self.Fs,self._fs,self.Fc,self.BW)
-#        else:
-#
-#            # No analysis ibn run method
-#            self.calc_EVM(self.gen,self.gen.IOS.Members['Z'])
-#
-#            self.chip_transmitter.run()
-#
-#            self.analyser.run()
-#            # No plot is run method
-#            a=self.plot_PSD(self.chip_transmitter.IOS.Members['Z'].Data,100,self.Fs,sum(abs(self.BW)),self.Fc)
-#            #a=self.plot_PSD(sig,100,fs)
-#            self.chip_receiver.run()
-#
-#            # No postporicessing in run method
-#            self.calc_EVM(self.gen,self.chip_receiver.IOS.Members['Z']) 
-#            # No plotting in run method 
-#            a=self.plot_PSD(self.chip_receiver.IOS.Members['Z'].Data,100,self._fs)
+        self.print_log(type='I', msg='...Done!')
 
     def run(self,*arg):
         '''Guideline: Define model depencies of executions in `run` method.
 
         '''
         if len(arg)>0:
-            self.par=True      #flag for parallel processing
+            self.par=True      #flag for parallel procesosing
             self.queue=arg[0]  #multiprocessing.queue as the first argument
         if self.model=='py':
             self.main()
        
-#    def meas(self,**kwargs):
-#        """ Method for, yes actually what?
-#
-#            Parameters
-#            ----------
-#            x : array_like 
-#                What is this
-#
-#            Example
-#            -------
-#            meas(x=obj)
-#
-#        """
-#        x=kwargs.get('x')
-#        #s=x.s_struct["s"]
-#        s=x[:,1]+1j*x[:,2]
-#        f,Pxx=sig.periodogram(s,self.Fs,return_onesided=False)
-#
-#        y=Pxx
-#        fmin = -self.Fs/2
-#        fmax = self.Fs/2
-#        L = len(f)
-#        n1 = int(round((L-1)/self.Fs*fmin + (L+1)/2))
-#        n2 = int(round((L-1)/self.Fs * fmax + (L+1)/2))
-#        f_plot = f[n1-1:n2]
-#        y_plot = y[n1-1:n2]
-#        plt.figure()
-#        #plt.pcolormesh(t, f, Sxx)
-#        plt.plot(f_plot/(10**6),y_plot)
-#        plt.grid()
-#        plt.show()
-#
-#    def res_loop(self,param,low,high,gen,chip_int,chip_decim,Fs,fs,Fc,BW):
-#
-#        # NO plotting and running in the same loop
-#        org_EVM=self.calc_EVM(self.gen,self.gen.IOS.Members['Z'],no_plot=1)[0]
-#        EVMs=[]
-#        res=np.arange(int(low),int(high)+1)
-#        org_list=[]
-#        cnstl_list=[]
-#        carrier_f_plot=[]
-#        carrier_y_plot=[]
-#        base_f_plot=[]
-#        base_y_plot=[]
-#        ACLR_list=[]
-#        org_bits=gen.gen_bits
-#        dem_bits=[]
-#        # Main loop
-#        for i in range(0,int(high)-int(low)+1):
-#            if param=="AM":
-#                chip_int.am_res=res[i]
-#            elif param=="phase":
-#                chip_int.phase_res=res[i]
-#
-#            chip_int.run()
-#
-#            carrier_f,carrier_y,ACLR=self.plot_PSD(chip_int.IOS.Members['Z'].Data,100,self.Fs,sum(abs(self.BW)),self.Fc,no_plot=1)
-#            carrier_f_plot.append(carrier_f)
-#            carrier_y_plot.append(carrier_y)
-#            ACLR_list.append(ACLR)
-#            chip_decim.run()
-#            EVM,org_cnstl,cnstl=self.calc_EVM(self.gen,chip_decim.IOS.Members['Z'],no_plot=1)
-#            dem_bits.append(gen.dem_bits)
-#            EVMs.append(EVM)
-#            org_list.append(org_cnstl)
-#            cnstl_list.append(cnstl)
-#            base_f,base_y=self.plot_PSD(chip_decim.IOS.Members['Z'].Data,100,self._fs,no_plot=1)
-#            base_f_plot.append(base_f)
-#            base_f_plot.append(base_f)
-#            
-#        fig,ax=plt.subplots()
-#        for i in range(0,len(carrier_f_plot)):
-#            plt.plot(carrier_f_plot[i],carrier_y_plot[i],label=str(int(res[i]))+" bits")
-#        plt.grid(b=True)
-#        plt.title("Signal spectrum")
-#        plt.xlabel("Frequenzy [MHz]")
-#        plt.ylabel("PSD [dB]")
-#        plt.legend()
-#        plt.show(block=False)
-#        #pdb.set_trace()
-#        fig,ax=plt.subplots()
-#        EVMs=np.conjugate(EVMs)
-#        for i in range(0,len(EVMs[0])):
-#            plt.plot(res,EVMs[:,i]*100,label=str(int(i+1))+" carrier")
-#        plt.grid(b=True)
-#        plt.title("EVM")
-#        plt.xlabel("# bits")
-#        plt.ylabel("EVM [%]")
-#        plt.legend()
-#        plt.show(block=False)
-#        fig,ax=plt.subplots()
-#        pdb.set_trace()
-#        for i in range(0,len(org_bits)):
-#            error_vec=[]
-#            for j in range(0,len(dem_bits)):
-#                er=(dem_bits[j][i][0]==org_bits[i][0])
-#                er=len(er[er==False])
-#                error_vec.append((er/len(org_bits[i][0]))*100)
-#            pdb.set_trace()
-#            error_vec=np.array(error_vec)
-#            error_vec[error_vec==0]=-10
-#            plt.plot(res,error_vec,label=str(int(i+1))+" carrier")
-#        plt.grid(b=True)
-#        plt.title("Bit Error")
-#        plt.xlabel("# resolution bits")
-#        plt.ylabel("BER [%]")
-#        plt.legend()
-#        plt.show(block=False)
-
-#        fig,ax=plt.subplots()
-#        #pdb.set_trace()
-#        for i in range(0,len(EVMs[0])):
-#            plt.plot(res,(EVMs[:,i]*100)/org_EVM[i],label=str(int(i+1))+" carrier")
-#        plt.grid(b=True)
-#        plt.title("EVM/ EVM of generator")
-#        plt.xlabel("# bits")
-#        plt.ylabel("EVM / EVM ")
-#        plt.legend()
-#        plt.show(block=False)
-#
-        #pdb.set_trace()
-
-#        fig,ax=plt.subplots()
-#        if len(ACLR_list[0])==3:
-#            plt.plot(res,(np.array(ACLR_list).T[0]+np.array(ACLR_list).T[2])/2,label="Next to carrier")
-#        if len(ACLR_list[0])>=5:
-#            plt.plot(res,(np.array(ACLR_list).T[1]+np.array(ACLR_list).T[3])/2,label="Next to carrier")            
-#            plt.plot(res,(np.array(ACLR_list).T[0]+np.array(ACLR_list).T[4])/2,label="Over one")
-#        plt.grid(b=True)
-#        plt.title("ACLR")
-#        plt.xlabel("# bits")
-#        plt.ylabel("ACLR [dB]")
-#        plt.legend()
-#        plt.show(block=False)
-#
-#        a=4
-#
-
-#    def plot_PSD(self,x,a,*arg,no_plot=0):
-#        BW=0
-#        if len(arg)>=1:
-#            Fs=int(arg[0])
-#            #s=x.s_struct["s"]
-#            #s=x[:,1]+x[:,2]
-#            s=x[:,1]+1j*x[:,2]
-#            #BW=x.BW[0]
-#        else:
-#            Fs = int(Fs)
-#            #s=x.s_struct["s"]
-#            s=x[:,1]+1j*x[:,2]
-#            #BW=x.BW
-#        
-#        if len(arg)>=3:
-#            BW=int(arg[1])
-#            self.Fc=int(arg[2])
-#
-#        #s=x.NRfilter(Fs,s,BW,x.self.osr)
-#        Lsegm_perc = 10
-#        Fs_given = 0
-#        plot_color = 'k'
-#        win_type = 'tukey'
-#        param = 1
-#        overlap_perc = 50
-#
-#        Fs_given = 1
-#        
-#        fmin = -Fs/2
-#        fmax = Fs/2
-#
-#        Lsegm_perc = a
-#        a=len(s)
-#        Lsegm = round(len(s)*Lsegm_perc/100)
-#        noverlap = round(Lsegm * overlap_perc/100)
-#        win=sig.tukey(Lsegm,param)
-#        f,Pxx=sig.welch(np.real(s),Fs,win,Lsegm,noverlap=noverlap,detrend=False, return_onesided=True)
-#        
-#        y=10*np.log10(Pxx/max(Pxx))
-#        
-#        L = len(f)
-#        n1 = round((L-1)/Fs*fmin + (L+1)/2)
-#        n2 = round((L-1)/Fs * fmax + (L+1)/2)
-#        f_plot = f[n1-1:n2]
-#        y_plot = y[n1-1:n2]
-#
-#        o=f_plot.argsort()
-#        if no_plot==0:
-#            fig,ax=plt.subplots()
-#            plt.plot(f_plot[o]/(10**6),y_plot[o])
-#            plt.grid(b=True)
-#            plt.title("Signal spectrum")
-#
-#        #pdb.set_trace()
-#        if BW!=0:
-#            ACLR=[]
-#            matrix=np.transpose(np.vstack((f,Pxx)))
-#            matrix=matrix[matrix[:,0].argsort()]
-#            l=(np.abs(matrix[:,0]-(self.Fc-0.5*BW))).argmin()
-#            h=(np.abs(matrix[:,0]-(self.Fc+0.5*BW))).argmin()
-#            chpow=np.mean(matrix[l:h,1])
-#
-#            ncarrier=(max(f)-min(f))/BW
-#            if ncarrier>=5 and max(f)>self.Fc+2.5*BW and min(f)<self.Fc-2.5*BW:
-#                ncarrier=5
-#            elif ncarrier>=3 and max(f)>=self.Fc+1.5*BW and min(f)<=self.Fc-1.5*BW:
-#                ncarrier=3
-#            else:
-#                ncarrier=0
-#
-#            for i in range(-int(np.floor(ncarrier/2)),int(np.floor(ncarrier/2)+1)):
-#                l=(np.abs(matrix[:,0]-(self.Fc+(i-0.5)*BW))).argmin()
-#                h=(np.abs(matrix[:,0]-(self.Fc+(i+0.5)*BW))).argmin()
-#                ac=np.mean(matrix[l:h,1])/chpow
-#                ACLR.append(10*np.log10(ac))
-#                #ax.bar((self.Fc+i*BW)/(10**6),10*np.log10(ac),BW/(10**6))
-#                if no_plot==0:
-#                    ax.hlines(10*np.log10(ac),(self.Fc+(i-0.5)*BW)/(10**6),(self.Fc+(i+0.5)*BW)/(10**6),label=str(ac),colors='r',zorder=10)
-#                    ax.text(x=(self.Fc+(i-0.5)*BW)/(10**6),y=10*np.log10(ac)+3,s=str(round(10*np.log10(ac),2)),fontsize='small',color='r')
-#        if no_plot==0:
-#            plt.show(block=False)
-#        if no_plot==0:
-#            if BW !=0:
-#                return fig, ACLR
-#            return fig
-#        else:
-#            if BW!=0:
-#                return f_plot[o]/(10**6),y_plot[o], ACLR
-#            else:
-#                return f_plot[o]/(10**6),y_plot[o]
-#
 
     def calc_EVM(self,**kwargs):
         """ Method for printing/return EVM and plotting/return constellation points of testbecnch's signal
@@ -428,6 +282,7 @@ class ht_testbench(thesdk):
         #self.gen.run_dem()
         #self.gen.run_EVM()
         print(self.gen.EVM)
+        self.print_log(type="I", msg=f"Calculating EVM")
         no_plot=0
         if 'no_plot' in kwargs:
             no_plot=kwargs.get('no_plot')
@@ -438,12 +293,172 @@ class ht_testbench(thesdk):
                    if  self.gen.EVM[i].any():
                        if self.gen.EVM[i][j]!=0:
                            plt.figure()
+                           plt.xlim((-1.2,1.2))
+                           plt.ylim((-1.2,1.2))
                            plt.plot(self.gen.rxDataSymbols[i][j].real,self.gen.rxDataSymbols[i][j].imag,'o')
                            plt.plot(self.gen.cnstl[i][j].real,self.gen.cnstl[i][j].imag,'o')
                            plt.title("Carrier "+str(i+1)+", frame "+str(j+1))
                            plt.show(block=False)
 
         return self.gen.EVM, self.gen.cnstl,self.gen.rxDataSymbols
+
+    def plot_old_model(self):
+        #pdb.set_trace()
+        if self.new_model==False and self.plot_time == True:
+            self.print_log(type='I', msg='Doing time plots for the old model')
+            n_samples = 100#*self.Rs_rf_multiplier 
+            timePlot(signal =  self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend= " OLD Phase_modulator signal1 out",samples = n_samples) 
+            timePlot(signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend= "OLD Phase_modulator signal2 out",samples = n_samples) 
+            timePlot(signal = self.chip_transmitter.s[:,1], Fs = self.Rs_sim, legend= "OLD PA signal out", samples=n_samples) 
+
+            #timePlot (signal = self.chip_transmitter.s_interpolator[:,1], Fs = self.Rs_rf, legend = "OLD Interpolator Out real" )  
+            #timePlot (signal = self.chip_transmitter.s_interpolator[:,2], Fs = self.Rs_rf, legend = "OLD Interpolator Out imag" )  
+            #
+            #timePlot (signal = self.chip_transmitter.phi1, Fs = self.Rs_rf, legend = "OLD Converter out (phi1)" )  
+            #timePlot (signal = self.chip_transmitter.phi2 , Fs = self.Rs_rf, legend = "OLD Converter out (phi2)" )  
+            #timePlot (signal = self.chip_transmitter.amplitude_out , Fs = self.Rs_rf, legend = "OLD Converter out (Amp)" )  
+
+            #timePlot (signal = self.chip_transmitter.phase_sig1, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" )  
+            #timePlot (signal = self.chip_transmitter.phase_sig2, Fs = self.Rs_sim, legend = "OLD Phase Modulator out" ) 
+
+            #timePlot (signal =self.chip_transmitter.s[:,1] , Fs = self.Rs_sim, legend = "OLD Power Amplifier out" )  
+
+        if self.new_model == False and self.plot_freq == True:
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_sig1, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out1", zoom_plt=1)
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_sig2, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out2", zoom_plt=1)
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.s[:,1], Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Power Amplifier out", zoom_plt=1)
+
+            
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.s_interpolator[:,1], Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Interpolator Out real")
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.s_interpolator[:,2], Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Interpolator Out imag")
+            #
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phi1, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Converter out (phi1)")
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phi2, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Converter out (phi2)")
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.amplitude_out, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "OLD Converter out (Amp)")
+            #
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_sig1, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "OLD Phase Modulator out")
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_sig2, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "OLD Phase Modulator out")
+            #
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.s[:,1], Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "OLD Power Amplifier out")
+            
+
+    def plot_new_model(self):
+        #pdb.set_trace()
+        if self.new_model == True and self.plot_time == True:
+            n_samples = 100*self.Rs_rf_multiplier 
+            timePlot(signal = self.phase_mod_sig1, Fs = self.Rs_sim, legend= "Phase_modulator signal1 out",samples = n_samples) 
+            timePlot(signal = self.phase_mod_sig2, Fs = self.Rs_sim, legend= "Phase_modulator signal2 out",samples = n_samples) 
+            timePlot(signal = self.power_amp_sig, Fs = self.Rs_sim, legend= "PA signal out", samples=n_samples) 
+
+        if self.new_model==True and self.plot_freq == True:
+            self.print_log(type='I', msg='Doing freq plots/PSD')
+            #plot_PSD.plot_PSD(signal= interpolator_sig.real, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out real")
+            #plot_PSD.plot_PSD(signal= interpolator_sig.imag, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out imag")
+            
+            #plot_PSD.plot_PSD(signal= converter_sig0, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (phi1)")
+            #plot_PSD.plot_PSD(signal= converter_sig1, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (phi2)")
+            #plot_PSD.plot_PSD(signal= converter_sig2, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (Amp)")
+            
+            #plot_PSD.plot_PSD(signal= phase_mod_sig1, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Phase Modulator out")
+            #plot_PSD.plot_PSD(signal= phase_mod_sig2, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Phase Modulator out")
+            #plot_PSD.plot_PSD(signal= phase_mod_sig1, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "Phase Modulator out")
+            #plot_PSD.plot_PSD(signal= phase_mod_sig2, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "Phase Modulator out")
+            
+            #plot_PSD.plot_PSD(signal= power_amp_sig, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "Power Amplifier out")
+            #plot_PSD.plot_PSD(signal= power_amp_sig, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Power Amplifier out")
+
+            plot_PSD.plot_PSD(signal= self.phase_mod_sig1, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out1", zoom_plt=1)
+            plot_PSD.plot_PSD(signal= self.phase_mod_sig2, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out2", zoom_plt=1)
+            plot_PSD.plot_PSD(signal= self.power_amp_sig, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Power Amplifier out", zoom_plt=1)
+
+
+def freqPlot(**kwargs):
+
+    if 'signal' in kwargs:
+        insig = kwargs.get('signal', "[]")
+    if 'Fs' in kwargs:
+        Fs = kwargs.get('Fs')
+    hold_on = kwargs.get('hold_on', False)
+    if 'legend' in kwargs:
+        legend = kwargs.get('legend')
+
+
+    n = len(insig)
+    k = arange(n)
+
+    T = n/Fs
+    freq = (k/T)
+    freq = freq[range(int(n/2))]
+
+    Y = scpy_fft.fft(insig,n, workers= os.cpu_count() )/n
+    
+    Y = Y[range(int(n/2))]
+    Y_max = np.max(pow(np.abs(Y),2))
+    Y = 10 * np.log10(pow(abs(Y),2)/abs(Y_max))
+    #print(Y)
+
+    plt.plot(freq, Y, label = str(legend))
+    plt.ylim(-100,10)
+    plt.title("Frequency spectrum")
+    plt.xlabel('Fequency (Hz)')
+    plt.ylabel('Gain (dB)')
+    plt.legend(loc = 'upper right')
+    if hold_on == False:
+        fig = plt.figure()
+        plt.show(block= False)
+        return fig
+
+
+def timePlot(**kwargs):
+
+    if 'signal' in kwargs:
+        insig = kwargs.get('signal', [])
+    if 'Fs' in kwargs:
+        Fs = kwargs.get('Fs')
+    hold_on = kwargs.get('hold_on', False)
+    if 'legend' in kwargs:
+        legend = kwargs.get('legend')
+
+    samples = kwargs.get('samples',len(insig)-1)
+
+
+    n = len(insig)
+    Ts = 1/Fs
+    T_sig = n * Ts
+
+    t = np.arange(0,T_sig, Ts)
+    fig = plt.figure()
+    plt.plot(t[0:samples], insig[0:samples], label = str(legend))
+    plt.title("Time domain plot")
+    plt.xlabel('Time (s)')
+    plt.ylabel('Magnitude')
+    plt.legend(loc = 'upper right')
+    if hold_on == False:
+        
+        plt.show(block= False)
+        return fig
+
+
+def write_to_file(**kwargs):
+
+    if 'dir' in kwargs:
+        dir = kwargs.get('dir', os.getcwd())+"/../"
+    if 'f_name' in kwargs:
+        f_name = kwargs.get('f_name', "sim")
+
+    data = kwargs.get('f_data', "[]")
+
+    if not os.path.exists(dir+str(f_name)):
+        os.mkdir(dir+str(f_name))
+    else:
+        print("Directory", dir+str(f_name), "already exists")
+
+    path = dir +str(f_name) + "/"
+
+    with open(path + str(f_name)+ '.csv', 'w') as f:
+        writer = csv.writer(f)
+        writer.writerow(data)
+        
 
 
 if __name__=="__main__":
@@ -454,16 +469,19 @@ if __name__=="__main__":
 
     # Testbench initialization
     test=ht_testbench()
+    test.new_model = True
+    test.modulation = 'multi_outphasing'
     # Set testbench parameters here for some basic test
     # You may write additional simulation sctipts to other files
     # or provide control for paramaters through invogation parameters.
-    test.BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
+    test.BWP=np.array([[[3,7,0,1]]])
     test.QAM="64QAM"
     test.loop = False
     test.init()
 
     # Then run it
     test.run()
-    input()
+    test.calc_EVM()
+    input("Press to exit the run")
 
 
