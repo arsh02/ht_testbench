@@ -109,7 +109,7 @@ class ht_testbench(thesdk):
         self.phase_resolution_rec=10
         self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
 
-        self.Rs_rf_multiplier =1#  2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
+        self.Rs_rf_multiplier = 2**4# 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
         #self.loop = True
         self.new_model = True
         
@@ -366,6 +366,11 @@ class ht_testbench(thesdk):
             
             #plot_PSD.plot_PSD(signal= power_amp_sig, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "Power Amplifier out")
             #plot_PSD.plot_PSD(signal= power_amp_sig, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Power Amplifier out")
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi1, Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase in 1", zoom_plt=0)
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi2, Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase in 2", zoom_plt=0)
+
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi1_oversampled, Fc=0 , Fs= self.Rs_sim, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase sim 1", zoom_plt=0)
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi2_oversampled, Fc=0 , Fs= self.Rs_sim, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase sim 2", zoom_plt=0)
 
             plot_PSD.plot_PSD(signal= self.phase_mod_sig1, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out1", zoom_plt=1)
             plot_PSD.plot_PSD(signal= self.phase_mod_sig2, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out2", zoom_plt=1)
