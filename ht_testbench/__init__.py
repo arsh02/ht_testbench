@@ -118,6 +118,8 @@ class ht_testbench(thesdk):
         self.plot_freq = False
         #self.init()
 
+        self.include_mem=False
+
     def init(self):
         ''' Initialize the structure here. This can be called again if needed.
              
@@ -149,8 +151,8 @@ class ht_testbench(thesdk):
         else:
             self.chip_receiver=receiver(self)
 
-        self.chip_transmitter.IOS.Members['bb_data_in']=self.gen.IOS.Members['out']
-        
+        #self.chip_transmitter.IOS.Members['bb_data_in']=self.gen.IOS.Members['out']
+        self.gen.IOS.Members['out']=self.chip_transmitter.IOS.Members['bb_data_in']
         ### Probing to SCS 
         ## Interpolator out signal
         #self.interpolator_Iout = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
