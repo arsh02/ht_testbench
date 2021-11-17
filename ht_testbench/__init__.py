@@ -264,6 +264,18 @@ class ht_testbench(thesdk):
             self.queue=arg[0]  #multiprocessing.queue as the first argument
         if self.model=='py':
             self.main()
+
+    def calc_BER(self,**kwargs):
+        #pdb.set_trace() 
+        org_bits=(self.gen.gen_bits)
+        dem_bits=(self.gen.dem_bits)
+        for j in range(0,len(org_bits)):
+            er=(dem_bits[j][0]==org_bits[j][0])
+            er=len(er[er==False])
+            BER = ((er/len(org_bits[j][0]))*100)
+    
+        print('BER:', BER)
+
        
 
     def calc_EVM(self,**kwargs):
@@ -489,7 +501,7 @@ def write_to_file(**kwargs):
     with open(path + str(f_name)+ '.csv', 'w') as f:
         writer = csv.writer(f)
         writer.writerow(data)
-        
+  
 
 
 if __name__=="__main__":
