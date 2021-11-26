@@ -119,6 +119,7 @@ class ht_testbench(thesdk):
         #self.init()
 
         self.include_mem=False
+        self.write_using_SPI=False
 
     def init(self):
         ''' Initialize the structure here. This can be called again if needed.
