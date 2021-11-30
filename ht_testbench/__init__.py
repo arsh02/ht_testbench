@@ -150,6 +150,7 @@ class ht_testbench(thesdk):
             self.chip_receiver.init_params(Fc=-self.Fc,modulation=self.modulation,factor=(1/self.factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec,mode='rec' )
             #self.chip_receiver = receiver(self)
         else:
+            self.gen.norm='amp'
             self.chip_receiver=receiver(self)
 
         #self.chip_transmitter.IOS.Members['bb_data_in']=self.gen.IOS.Members['out']
