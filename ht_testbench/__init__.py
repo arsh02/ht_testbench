@@ -114,9 +114,12 @@ class ht_testbench(thesdk):
         self.new_model = True
         
         # Flags for plotting
-        self.plot_time = True #True 
-        self.plot_freq = True #False
+        self.plot_time = False #True 
+        self.plot_freq = False
         #self.init()
+
+        self.include_mem=False
+        self.write_using_SPI=False
 
     def init(self):
         ''' Initialize the structure here. This can be called again if needed.
@@ -147,10 +150,11 @@ class ht_testbench(thesdk):
             self.chip_receiver.init_params(Fc=-self.Fc,modulation=self.modulation,factor=(1/self.factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec,mode='rec' )
             #self.chip_receiver = receiver(self)
         else:
+            self.gen.norm='amp'
             self.chip_receiver=receiver(self)
 
-        self.chip_transmitter.IOS.Members['bb_data_in']=self.gen.IOS.Members['out']
-        
+        #self.chip_transmitter.IOS.Members['bb_data_in']=self.gen.IOS.Members['out']
+        self.gen.IOS.Members['out']=self.chip_transmitter.IOS.Members['bb_data_in']
         ### Probing to SCS 
         ## Interpolator out signal
         #self.interpolator_Iout = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
@@ -164,8 +168,7 @@ class ht_testbench(thesdk):
         #self.chip_transmitter.IOS.Members['in']=self.gen.IOS.Members['out']
         #self.chip_receiver.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
         self.gen.IOS.Members['in_dem']=self.chip_receiver.IOS.Members['out']
-
-
+        
 
     def main(self):
         '''Guideline. Isolate python processing to main method.
@@ -210,11 +213,11 @@ class ht_testbench(thesdk):
         self.Rs_sim = self.chip_transmitter.Rs_sim
         
         if self.new_model==True:
-            self. interpolator_sig = interpolator_Iprobe.Data[:] + 1j*interpolator_Qprobe.Data[:]
-            
-            self.converter_sig0 = converter_probe.Data[:,0]
-            self.converter_sig1 = converter_probe.Data[:,1]
-            self.converter_sig2 = converter_probe.Data[:,2]
+            #self.interpolator_sig = interpolator_Iprobe.Data[:] + 1j*interpolator_Qprobe.Data[:]
+            #
+            #self.converter_sig0 = converter_probe.Data[:,0]
+            #self.converter_sig1 = converter_probe.Data[:,1]
+            #self.converter_sig2 = converter_probe.Data[:,2]
 
             self.phase_mod_sig1 = phase_modulator_probe1.Data[:]
             self.phase_mod_sig2 = phase_modulator_probe2.Data[:]
@@ -245,6 +248,11 @@ class ht_testbench(thesdk):
         self.chip_receiver.run()
         #pdb.set_trace()
         self.print_log(type='I', msg='Demodulating...')
+        
+        #rand = np.random.rand(1000,2)
+        #rand = rand/10
+        #self.gen.IOS.Members['in_dem'].Data= np.vstack([rand,self.gen.IOS.Members['out'].Data, rand])
+
         self.gen.run_dem()
         self.print_log(type='I', msg='...Done!')
         self.print_log(type='I', msg='Calculating_ EVM...')
@@ -260,6 +268,18 @@ class ht_testbench(thesdk):
             self.queue=arg[0]  #multiprocessing.queue as the first argument
         if self.model=='py':
             self.main()
+
+    def calc_BER(self,**kwargs):
+        #pdb.set_trace() 
+        org_bits=(self.gen.gen_bits)
+        dem_bits=(self.gen.dem_bits)
+        for j in range(0,len(org_bits)):
+            er=(dem_bits[j][0]==org_bits[j][0])
+            er=len(er[er==False])
+            BER = ((er/len(org_bits[j][0]))*100)
+    
+        print('BER:', BER)
+
        
 
     def calc_EVM(self,**kwargs):
@@ -366,8 +386,30 @@ class ht_testbench(thesdk):
             
             #plot_PSD.plot_PSD(signal= power_amp_sig, Fc= self.Fc, Fs= self.Rs_sim, double_sided = True, legend = "Power Amplifier out")
             #plot_PSD.plot_PSD(signal= power_amp_sig, Fc= 0, Fs= self.Rs_sim, double_sided = True, legend = "Power Amplifier out")
+           
+
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.IOS.Members['scs_bb_data_in'].Data.reshape(-1), Fc=0 , Fs= self.Rs_bb, double_sided = True, f_span=15*self.BW, legend = "BB data in SCS", zoom_plt=0)
+          
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'].Data.reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Interpolator I out", zoom_plt=0)
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'].Data.reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Interpolator Q out", zoom_plt=0)
+
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.converter.IOS.Members['insig'].Data.real.reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "SCS I in", zoom_plt=0)
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.converter.IOS.Members['insig'].Data.imag.reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "SCS Q in", zoom_plt=0)
+
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.converter.IOS.Members['sig_out'].Data[:,0].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Converter out 1", zoom_plt=0)
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.converter.IOS.Members['sig_out'].Data[:,1].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Converter out 2", zoom_plt=0)
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.converter.IOS.Members['sig_out'].Data[:,2].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Converter out 3", zoom_plt=0)
+
             plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi1, Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase in 1", zoom_plt=0)
             plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi2, Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase in 2", zoom_plt=0)
+
+            
+
+
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.IOS.Members['scs_data_out'].Data[:,0].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "SCS out 1", zoom_plt=0)
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.IOS.Members['scs_data_out'].Data[:,1].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "SCS out 2", zoom_plt=0)
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.IOS.Members['scs_data_out'].Data[:,2].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "SCS out 3", zoom_plt=0)
+
 
             plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi1_oversampled, Fc=0 , Fs= self.Rs_sim, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase sim 1", zoom_plt=0)
             plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi2_oversampled, Fc=0 , Fs= self.Rs_sim, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase sim 2", zoom_plt=0)
@@ -463,7 +505,7 @@ def write_to_file(**kwargs):
     with open(path + str(f_name)+ '.csv', 'w') as f:
         writer = csv.writer(f)
         writer.writerow(data)
-        
+  
 
 
 if __name__=="__main__":
