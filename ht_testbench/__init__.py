@@ -95,7 +95,7 @@ class ht_testbench(thesdk):
         self.BWP = np.array([[[3,7,0,1]]])
         self.QAM = "64QAM"
         self.osr = 1
-        self.Fc =1*10**9
+        self.Fc =32*10**9
         self.factor = int(2**4/1)
         self.BW = np.array([200e6])
 
@@ -103,13 +103,13 @@ class ht_testbench(thesdk):
         #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
         self.in_bits = np.array([["max"]])
 
-        self.am_resolution_tran=10
-        self.phase_resolution_tran=10
+        self.am_resolution=10
+        self.phase_resolution=7
         self.am_resolution_rec=10
         self.phase_resolution_rec=10
         self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
 
-        self.Rs_rf_multiplier = 2**4# 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
+        self.Rs_rf_multiplier = 2**10# 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
         #self.loop = True
         self.new_model = True
         
@@ -118,6 +118,7 @@ class ht_testbench(thesdk):
         self.plot_freq = False
         #self.init()
 
+        self.include_ht_digital=False
         self.include_mem=False
         self.write_using_SPI=False
 
@@ -189,10 +190,11 @@ class ht_testbench(thesdk):
         ## Probing to Modules 
         # Interpolator probes
         if self.new_model==True:
-            interpolator_Iprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
-            interpolator_Qprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
-            # Conversion out probes
-            converter_probe = self.chip_transmitter.scs.converter.IOS.Members['sig_out'] 
+            if self.include_ht_digital!= True:
+                interpolator_Iprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
+                interpolator_Qprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
+                # Conversion out probes
+                converter_probe = self.chip_transmitter.scs.converter.IOS.Members['sig_out'] 
             # Phase Modulator probes
             phase_modulator_probe1 = self.chip_transmitter.phase_modulator.IOS.Members['pm_rf_sig1_out'] 
             phase_modulator_probe2 = self.chip_transmitter.phase_modulator.IOS.Members['pm_rf_sig2_out'] 
@@ -201,6 +203,7 @@ class ht_testbench(thesdk):
 
         
         self.gen.run_gen()
+        #pdb.set_trace()
         self.Rs_bb = self.gen.s_struct['Fs']
         self.chip_transmitter.Rs_bb = self.Rs_bb # Propagate the rs_bb to the Transmitter
         print(f"Rs bb that is fed to the transmitter is = {self.Rs_bb}")
