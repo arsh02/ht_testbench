@@ -84,7 +84,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'factor','new_model','Rs_rf_multiplier' ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier' ];    # Properties that can be propagated from parent
         self.Rs =  100e6;            # Sampling frequency
 
         self.IOS = Bundle()
@@ -96,7 +96,7 @@ class ht_testbench(thesdk):
         self.QAM = "64QAM"
         self.osr = 1
         self.Fc =32*10**9
-        self.factor = int(2**4/1)
+        self.interp_factor = int(2**4/1)
         self.BW = np.array([200e6])
 
         self.Rs_bb = 0 # This is the sampling frequency from Rs_bb
