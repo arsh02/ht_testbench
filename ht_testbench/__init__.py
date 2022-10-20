@@ -191,8 +191,8 @@ class ht_testbench(thesdk):
         # Interpolator probes
         if self.new_model==True:
             if self.include_ht_digital!= True:
-                interpolator_Iprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
-                interpolator_Qprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
+                #interpolator_Iprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_I_out'] 
+                #interpolator_Qprobe = self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_Q_out'] 
                 # Conversion out probes
                 converter_probe = self.chip_transmitter.scs.converter.IOS.Members['sig_out'] 
             # Phase Modulator probes
