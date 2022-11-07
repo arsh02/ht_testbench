@@ -103,13 +103,17 @@ class ht_testbench(thesdk):
         #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
         self.in_bits = np.array([["max"]])
 
+        self.EVM = 0 # For parallel sim
+        self.ACLR = 0 # For parallel sim
+        self.BER = 0 # For parallel sim
+
         self.am_resolution=10
         self.phase_resolution=7
         self.am_resolution_rec=10
         self.phase_resolution_rec=10
         self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
 
-        self.Rs_rf_multiplier = 2**10# 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
+        self.Rs_rf_multiplier = 2**11 #11# 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
         #self.loop = True
         self.new_model = True
         
@@ -164,7 +168,7 @@ class ht_testbench(thesdk):
          
 
         self.chip_receiver.IOS.Members['sig_in']=self.chip_transmitter.IOS.Members['rf_out']
-        
+
         #self.chip_receiver.IOS.Members['additional_interp_factor']=self.chip_transmitter.IOS.Members['additional_interp_factor']
         #self.chip_transmitter.IOS.Members['in']=self.gen.IOS.Members['out']
         #self.chip_receiver.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
@@ -211,9 +215,15 @@ class ht_testbench(thesdk):
 
         self.chip_transmitter.Rs_bb = self.Rs_bb
         self.chip_transmitter.run()
+        # For ACLR calculation
+        self.rf_signal =  self.chip_transmitter.IOS.Members['rf_out'].Data
+        im_zeros=np.zeros(len(self.rf_signal))
+        self.rf_signal=np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
         # Extract the sampling frequencies after running the transmitter
         self.Rs_rf = self.chip_transmitter.Rs_rf
         self.Rs_sim = self.chip_transmitter.Rs_sim
+        self.Fc     = self.chip_transmitter.Fc
+        #self.BW     = self.chip_transmitter.BW
         
         if self.new_model==True:
             #self.interpolator_sig = interpolator_Iprobe.Data[:] + 1j*interpolator_Qprobe.Data[:]
@@ -248,6 +258,9 @@ class ht_testbench(thesdk):
         self.chip_receiver.Rs_bb    = self.Rs_bb
         self.chip_receiver.Rs_sim   = self.Rs_sim # Currently the receiver uses the higher simulation frequency everywhere
 
+            
+        #_ ,ACLR = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min="dyn")
+#
         self.chip_receiver.run()
         #pdb.set_trace()
         self.print_log(type='I', msg='Demodulating...')
@@ -260,7 +273,19 @@ class ht_testbench(thesdk):
         self.print_log(type='I', msg='...Done!')
         self.print_log(type='I', msg='Calculating_ EVM...')
         self.gen.run_EVM()
-        self.print_log(type='I', msg='...Done!')
+        if self.par == True:
+            self.EVM, self.org_constellation, self.constellation = self.calc_EVM(no_plot=1)
+            self.print_log(type='I', msg='...Done!')
+            self.BER    = self.calc_BER()
+
+            if self.new_model == True:
+                self.rf_signal=self.chip_transmitter.IOS.Members['rf_out'].Data
+                im_zeros=np.zeros(len(self.rf_signal))
+                self.rf_signal=np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
+            else:
+                self.rf_signal=tb.chip_transmitter.IOS.Members['rf_out'].Data
+
+            _ ,self.ACLR = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min=-50, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=0)
 
     def run(self,*arg):
         '''Guideline: Define model depencies of executions in `run` method.
@@ -271,6 +296,10 @@ class ht_testbench(thesdk):
             self.queue=arg[0]  #multiprocessing.queue as the first argument
         if self.model=='py':
             self.main()
+            print("MAIN LOOP OF TESTBENCH ENDED")
+            print(f"Parallel : {self.par}")
+            if self.par == True:
+                self.queue.put({'EVM' : self.EVM, 'ACLR' : self.ACLR, 'BER' : self.BER})
 
     def calc_BER(self,**kwargs):
         #pdb.set_trace() 
@@ -281,7 +310,9 @@ class ht_testbench(thesdk):
             er=len(er[er==False])
             BER = ((er/len(org_bits[j][0]))*100)
     
-        print('BER:', BER)
+        #print('BER:', BER,'%')
+        print(f"BER: {BER}%")
+        return BER
 
        
 
@@ -304,7 +335,7 @@ class ht_testbench(thesdk):
         #self.gen.IOS.Members['F']=sig
         #self.gen.run_dem()
         #self.gen.run_EVM()
-        print(self.gen.EVM)
+        print(f"{self.gen.EVM[0]*100}%")
         self.print_log(type="I", msg=f"Calculating EVM")
         no_plot=0
         if 'no_plot' in kwargs:
