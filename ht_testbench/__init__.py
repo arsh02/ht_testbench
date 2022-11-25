@@ -126,6 +126,11 @@ class ht_testbench(thesdk):
         self.include_mem=False
         self.write_using_SPI=False
 
+        if len(arg)>=1:
+            parent=arg[0]
+            self.copy_propval(parent,self.proplist)
+            self.parent =parent;
+
     def init(self):
         ''' Initialize the structure here. This can be called again if needed.
              
@@ -335,6 +340,8 @@ class ht_testbench(thesdk):
         #self.gen.IOS.Members['F']=sig
         #self.gen.run_dem()
         #self.gen.run_EVM()
+        #text = f"EVM={Vself.gen.EVM[0]*100}%"
+        text=f'EVM:{np.round(self.gen.EVM[0]*100,2)}%'
         print(f"{self.gen.EVM[0]*100}%")
         self.print_log(type="I", msg=f"Calculating EVM")
         no_plot=0
@@ -352,7 +359,14 @@ class ht_testbench(thesdk):
                            plt.plot(self.gen.rxDataSymbols[i][j].real,self.gen.rxDataSymbols[i][j].imag,'o')
                            plt.plot(self.gen.cnstl[i][j].real,self.gen.cnstl[i][j].imag,'o')
                            plt.title("Carrier "+str(i+1)+", frame "+str(j+1))
+
+                           plt.text(0.025,0.975,text,usetex=plt.rcParams['text.usetex'],
+                                    horizontalalignment='left',verticalalignment='top',
+                                    multialignment='left',fontsize=plt.rcParams['legend.fontsize'],
+                                    fontweight='normal',transform=plt.gca().transAxes,
+                                    bbox=dict(boxstyle='square,pad=0',fc='#ffffffa0',ec='none'))
                            plt.show(block=False)
+                           plt.savefig("EVM.pdf")
 
         return self.gen.EVM, self.gen.cnstl,self.gen.rxDataSymbols
 
