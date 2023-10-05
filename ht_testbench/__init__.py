@@ -38,8 +38,9 @@ import numpy as np
 import scipy.interpolate as inter
 from scipy import fft as scpy_fft
 import plot_format
+
 plot_format.set_style('isscc')
-#plt.rcParams['figure.figsize'] = (3.2,2.3)
+plt.rcParams['figure.figsize'] = (3.2,2.3)
 
 class ht_testbench(thesdk):
     """
@@ -112,6 +113,10 @@ class ht_testbench(thesdk):
         self.am_resolution_rec=10
         self.phase_resolution_rec=10
         self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
+        
+        self.phi1_delay = 0 
+        self.phi2_delay = 0 
+        self.amp_delay = 0 
 
         self.Rs_rf_multiplier = 2**11 #11# 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
         #self.loop = True
@@ -119,7 +124,7 @@ class ht_testbench(thesdk):
         
         # Flags for plotting
         self.plot_time = False #True 
-        self.plot_freq = False
+        self.plot_freq = False #True
         #self.init()
 
         self.include_ht_digital=False
@@ -157,9 +162,10 @@ class ht_testbench(thesdk):
         if self.new_model!=True:
             self.gen.include_time_vector=1
             self.chip_receiver=receiver()
-            self.chip_receiver.init_params(Fc=-self.Fc,modulation=self.modulation,factor=(1/self.factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec,mode='rec' )
+            self.chip_receiver.init_params(Fc=-self.Fc,modulation=self.modulation,factor=(1/self.interp_factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec,mode='rec' )
             #self.chip_receiver = receiver(self)
         else:
+            
             self.gen.norm='amp'
             self.chip_receiver=receiver(self)
 
@@ -174,7 +180,6 @@ class ht_testbench(thesdk):
 
         self.chip_receiver.IOS.Members['sig_in']=self.chip_transmitter.IOS.Members['rf_out']
 
-        #self.chip_receiver.IOS.Members['additional_interp_factor']=self.chip_transmitter.IOS.Members['additional_interp_factor']
         #self.chip_transmitter.IOS.Members['in']=self.gen.IOS.Members['out']
         #self.chip_receiver.IOS.Members['in']=self.chip_transmitter.IOS.Members['out']
         self.gen.IOS.Members['in_dem']=self.chip_receiver.IOS.Members['out']
@@ -209,19 +214,24 @@ class ht_testbench(thesdk):
             phase_modulator_probe2 = self.chip_transmitter.phase_modulator.IOS.Members['pm_rf_sig2_out'] 
             # Power Amplifier probes
             power_amp_probe = self.chip_transmitter.power_amplifier.IOS.Members['pa_rf_sig_out']
-
         
+        #self.gen.include_time_vector=1
         self.gen.run_gen()
-        #pdb.set_trace()
+        
         self.Rs_bb = self.gen.s_struct['Fs']
+        self.Rs_bb = (1e9/16)
         self.chip_transmitter.Rs_bb = self.Rs_bb # Propagate the rs_bb to the Transmitter
         print(f"Rs bb that is fed to the transmitter is = {self.Rs_bb}")
+        
+        #self.test1 = self.gen.IOS.Members['out'].Data
+        #plot_PSD.plot_PSD(signal=self.test1[:,1].reshape(-1),Fc=0,Fs=self.Rs_bb, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min="dyn")
         #input("Press to continue")
 
         self.chip_transmitter.Rs_bb = self.Rs_bb
         self.chip_transmitter.run()
         # For ACLR calculation
         self.rf_signal =  self.chip_transmitter.IOS.Members['rf_out'].Data
+        pdb.set_trace()
         im_zeros=np.zeros(len(self.rf_signal))
         self.rf_signal=np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
         # Extract the sampling frequencies after running the transmitter
@@ -247,18 +257,6 @@ class ht_testbench(thesdk):
         else:
             self.plot_old_model()
 
-        #self.analyser.fs=self.gen.s_struct['Fs']*self.factor
-        #self.analyser.nsamp=self.gen.NFFT_debug*self.factor
-        #self.analyser.window=True
-        #self.analyser.annotations = ['SFDR','SNR','SNDR','THD']
-        #pdb.set_trace() 
-        write_to_file(dir = os.getcwd(), f_name= 'interpolator_sig_real', f_data = interpolator_sig.real)
-        #self.analyser.run()
-        #plot_PSD.plot_PSD(BW= self.BW, signal= interpolator_sig, Fc= 0, Fs= self.Rs_bb, double_sided = True)
-
-        
-
-
         # Feed in the simulation sampling frequency from transmitter to the receiver end
         self.chip_receiver.Rs_bb    = self.Rs_bb
         self.chip_receiver.Rs_sim   = self.Rs_sim # Currently the receiver uses the higher simulation frequency everywhere
@@ -267,13 +265,15 @@ class ht_testbench(thesdk):
         #_ ,ACLR = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min="dyn")
 #
         self.chip_receiver.run()
-        #pdb.set_trace()
+                
         self.print_log(type='I', msg='Demodulating...')
         
         #rand = np.random.rand(1000,2)
         #rand = rand/10
         #self.gen.IOS.Members['in_dem'].Data= np.vstack([rand,self.gen.IOS.Members['out'].Data, rand])
-
+        self.ACLR=[]
+        #pdb.set_trace() 
+        #self.gen.IOS.Members['in_dem'].Data=self.test1 
         self.gen.run_dem()
         self.print_log(type='I', msg='...Done!')
         self.print_log(type='I', msg='Calculating_ EVM...')
@@ -282,6 +282,7 @@ class ht_testbench(thesdk):
             self.EVM, self.org_constellation, self.constellation = self.calc_EVM(no_plot=1)
             self.print_log(type='I', msg='...Done!')
             self.BER    = self.calc_BER()
+            _,_,self.ACLR= plot_PSD.plot_PSD(signal=self.chip_transmitter.IOS.Members['rf_out'].Data.reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided=True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
 
             if self.new_model == True:
                 self.rf_signal=self.chip_transmitter.IOS.Members['rf_out'].Data
@@ -290,8 +291,8 @@ class ht_testbench(thesdk):
             else:
                 self.rf_signal=tb.chip_transmitter.IOS.Members['rf_out'].Data
 
-            _ ,self.ACLR = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min=-50, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=0)
-
+            #_ ,_,self.ACLR = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min=-50, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=0)
+            #print(self.ACLR)
     def run(self,*arg):
         '''Guideline: Define model depencies of executions in `run` method.
 
@@ -341,32 +342,30 @@ class ht_testbench(thesdk):
         #self.gen.run_dem()
         #self.gen.run_EVM()
         #text = f"EVM={Vself.gen.EVM[0]*100}%"
-        text=f'EVM:{np.round(self.gen.EVM[0]*100,2)}%'
-        print(f"{self.gen.EVM[0]*100}%")
+        text=f'EVM:{np.round(self.gen.EVM[0][0]*100,2)}%'
+        print(text)
         self.print_log(type="I", msg=f"Calculating EVM")
         no_plot=0
         if 'no_plot' in kwargs:
             no_plot=kwargs.get('no_plot')
-        
         if no_plot==0:
             for i in range(0,self.gen.BW.size):
                for j in range(0,len(self.gen.BWP[i])):
                    if  self.gen.EVM[i].any():
                        if self.gen.EVM[i][j]!=0:
                            plt.figure()
-                           plt.xlim((-1.2,1.2))
-                           plt.ylim((-1.2,1.2))
+                           #plt.xlim((-1.2,1.2))
+                           #plt.ylim((-1.2,1.2))
                            plt.plot(self.gen.rxDataSymbols[i][j].real,self.gen.rxDataSymbols[i][j].imag,'o')
                            plt.plot(self.gen.cnstl[i][j].real,self.gen.cnstl[i][j].imag,'o')
-                           plt.title("Carrier "+str(i+1)+", frame "+str(j+1))
-
-                           plt.text(0.025,0.975,text,usetex=plt.rcParams['text.usetex'],
-                                    horizontalalignment='left',verticalalignment='top',
-                                    multialignment='left',fontsize=plt.rcParams['legend.fontsize'],
-                                    fontweight='normal',transform=plt.gca().transAxes,
-                                    bbox=dict(boxstyle='square,pad=0',fc='#ffffffa0',ec='none'))
+                           plt.title("EVM = "+ str(np.round(self.gen.EVM[0][0]*100,2))+"%")
+                           #plt.text(0.025,0.975,text,usetex=plt.rcParams['text.usetex'],
+                           #         horizontalalignment='left',verticalalignment='top',
+                           #         multialignment='left',fontsize=plt.rcParams['legend.fontsize'],
+                           #         fontweight='normal',transform=plt.gca().transAxes,
+                           #         bbox=dict(boxstyle='square,pad=0',fc='#ffffffa0',ec='none'))
                            plt.show(block=False)
-                           plt.savefig("EVM.pdf")
+                           #plt.savefig("EVM.pdf")
 
         return self.gen.EVM, self.gen.cnstl,self.gen.rxDataSymbols
 
@@ -420,7 +419,8 @@ class ht_testbench(thesdk):
 
         if self.new_model==True and self.plot_freq == True:
             self.print_log(type='I', msg='Doing freq plots/PSD')
-            #plot_PSD.plot_PSD(signal= interpolator_sig.real, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out real")
+            #pdb.set_trace()
+            plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.interpolator.test1.reshape(-1) , Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out real", PSD_min = -100)
             #plot_PSD.plot_PSD(signal= interpolator_sig.imag, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Interpolator Out imag")
             
             #plot_PSD.plot_PSD(signal= converter_sig0, Fc= 0, Fs= self.Rs_rf, double_sided = False, legend = "Converter out (phi1)")
@@ -448,23 +448,23 @@ class ht_testbench(thesdk):
             #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.converter.IOS.Members['sig_out'].Data[:,1].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Converter out 2", zoom_plt=0)
             #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.converter.IOS.Members['sig_out'].Data[:,2].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Converter out 3", zoom_plt=0)
 
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi1, Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase in 1", zoom_plt=0)
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi2, Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase in 2", zoom_plt=0)
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi1, Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase in 1", zoom_plt=0)
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi2, Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase in 2", zoom_plt=0)
 
-            
-
-
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.IOS.Members['scs_data_out'].Data[:,0].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "SCS out 1", zoom_plt=0)
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.IOS.Members['scs_data_out'].Data[:,1].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "SCS out 2", zoom_plt=0)
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.IOS.Members['scs_data_out'].Data[:,2].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "SCS out 3", zoom_plt=0)
+            #
 
 
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi1_oversampled, Fc=0 , Fs= self.Rs_sim, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase sim 1", zoom_plt=0)
-            plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi2_oversampled, Fc=0 , Fs= self.Rs_sim, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase sim 2", zoom_plt=0)
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.IOS.Members['scs_data_out'].Data[:,0].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "SCS out 1", zoom_plt=0)
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.IOS.Members['scs_data_out'].Data[:,1].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "SCS out 2", zoom_plt=0)
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.scs.IOS.Members['scs_data_out'].Data[:,2].reshape(-1), Fc=0 , Fs= self.Rs_rf, double_sided = True, f_span=15*self.BW, legend = "SCS out 3", zoom_plt=0)
 
-            plot_PSD.plot_PSD(signal= self.phase_mod_sig1, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out1", zoom_plt=1)
-            plot_PSD.plot_PSD(signal= self.phase_mod_sig2, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out2", zoom_plt=1)
-            plot_PSD.plot_PSD(signal= self.power_amp_sig, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Power Amplifier out", zoom_plt=1)
+
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi1_oversampled, Fc=0 , Fs= self.Rs_sim, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase sim 1", zoom_plt=0)
+            #plot_PSD.plot_PSD(signal= self.chip_transmitter.phase_modulator.phi2_oversampled, Fc=0 , Fs= self.Rs_sim, double_sided = True, f_span=15*self.BW, legend = "Phase Modulator phase sim 2", zoom_plt=0)
+
+            #plot_PSD.plot_PSD(signal= self.phase_mod_sig1, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out1", zoom_plt=1)
+            #plot_PSD.plot_PSD(signal= self.phase_mod_sig2, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Phase Modulator  out2", zoom_plt=1)
+            #plot_PSD.plot_PSD(signal= self.power_amp_sig, Fc=self.Fc , Fs= self.Rs_sim, double_sided = False, f_span=2*self.BW, legend = "Power Amplifier out", zoom_plt=1)
 
 
 def freqPlot(**kwargs):
