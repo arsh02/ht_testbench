@@ -93,10 +93,10 @@ class ht_testbench(thesdk):
         self.par = False              # By default, no parallel processing
         self.queue = []               # By default, no parallel processing
         # These are the parameters. 
-        self.BWP = np.array([[[3,7,0,1]]])
+        self.BWP = np.array([[[4,4,0,1]]])
         self.QAM = "64QAM"
         self.osr = 1
-        self.Fc =32*10**9
+        self.Fc =16*10**9
         self.interp_factor = int(2**4/1)
         self.BW = np.array([200e6])
 
@@ -108,7 +108,7 @@ class ht_testbench(thesdk):
         self.ACLR = 0 # For parallel sim
         self.BER = 0 # For parallel sim
 
-        self.am_resolution=10
+        self.am_resolution=2
         self.phase_resolution=7
         self.am_resolution_rec=10
         self.phase_resolution_rec=10
@@ -118,7 +118,7 @@ class ht_testbench(thesdk):
         self.phi2_delay = 0 
         self.amp_delay = 0 
 
-        self.Rs_rf_multiplier = 2**11 #11# 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
+        self.Rs_rf_multiplier = 2**10 #11# 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
         #self.loop = True
         self.new_model = True
         
@@ -219,7 +219,7 @@ class ht_testbench(thesdk):
         self.gen.run_gen()
         
         self.Rs_bb = self.gen.s_struct['Fs']
-        self.Rs_bb = (1e9/16)
+        #self.Rs_bb = (1e9/16)
         self.chip_transmitter.Rs_bb = self.Rs_bb # Propagate the rs_bb to the Transmitter
         print(f"Rs bb that is fed to the transmitter is = {self.Rs_bb}")
         
@@ -231,7 +231,7 @@ class ht_testbench(thesdk):
         self.chip_transmitter.run()
         # For ACLR calculation
         self.rf_signal =  self.chip_transmitter.IOS.Members['rf_out'].Data
-        pdb.set_trace()
+        #pdb.set_trace()
         im_zeros=np.zeros(len(self.rf_signal))
         self.rf_signal=np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
         # Extract the sampling frequencies after running the transmitter
