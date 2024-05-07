@@ -40,7 +40,7 @@ from scipy import fft as scpy_fft
 import plot_format
 
 plot_format.set_style('isscc')
-plt.rcParams['figure.figsize'] = (3.2,2.3)
+#plt.rcParams['figure.figsize'] = (3.2,2.3)
 
 class ht_testbench(thesdk):
     """
@@ -85,7 +85,8 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier' ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','sigma_noise', 'Rs_rf' ];    # Properties that can be propagated from parent
+
         self.Rs =  100e6;            # Sampling frequency
 
         self.IOS = Bundle()
@@ -93,31 +94,42 @@ class ht_testbench(thesdk):
         self.par = False              # By default, no parallel processing
         self.queue = []               # By default, no parallel processing
         # These are the parameters. 
-        self.BWP = np.array([[[4,4,0,1]]])
+        self.BWP = np.array([[[3,4,0,1]]])
         self.QAM = "64QAM"
         self.osr = 1
-        self.Fc =16*10**9
-        self.interp_factor = int(2**4/1)
+        self.Fc =13*10**9
         self.BW = np.array([200e6])
+        self.interp_factor = int(2**4*(200e6/ self.BW[0])) 
 
         self.Rs_bb = 0 # This is the sampling frequency from Rs_bb
-        #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
+        self.Rs_rf = 4e9
         self.in_bits = np.array([["max"]])
 
         self.EVM = 0 # For parallel sim
         self.ACLR = 0 # For parallel sim
         self.BER = 0 # For parallel sim
+    
+        self.X_axs =[]
+        self.Y_axs =[]
+        
+        self.FIR_X=[]
+        self.FIR_Y=[]
+        self.FIR_ACLR = 0
 
         self.am_resolution=2
         self.phase_resolution=7
         self.am_resolution_rec=10
         self.phase_resolution_rec=10
-        self.modulation='multi_outphasing'  # cartesian , polar , outphasing , multi_outphasing 
+        self.modulation='outphasing'  # cartesian , polar , outphasing , multi_outphasing 
         
         self.phi1_delay = 0 
         self.phi2_delay = 0 
         self.amp_delay = 0 
-
+        
+        self.LSBthermo = True
+        self.sigma_noise = 1
+        self.static_NL = False
+        
         self.Rs_rf_multiplier = 2**10 #11# 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
         #self.loop = True
         self.new_model = True
@@ -165,7 +177,6 @@ class ht_testbench(thesdk):
             self.chip_receiver.init_params(Fc=-self.Fc,modulation=self.modulation,factor=(1/self.interp_factor),am_resolution=self.am_resolution_rec,phase_resolution=self.phase_resolution_rec,mode='rec' )
             #self.chip_receiver = receiver(self)
         else:
-            
             self.gen.norm='amp'
             self.chip_receiver=receiver(self)
 
@@ -226,14 +237,17 @@ class ht_testbench(thesdk):
         #self.test1 = self.gen.IOS.Members['out'].Data
         #plot_PSD.plot_PSD(signal=self.test1[:,1].reshape(-1),Fc=0,Fs=self.Rs_bb, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min="dyn")
         #input("Press to continue")
-
+        self.chip_transmitter.interp_factor = (self.Rs_rf/self.Rs_bb) #int(16*(200e6/np.abs(self.BW)))
         self.chip_transmitter.Rs_bb = self.Rs_bb
         self.chip_transmitter.run()
         # For ACLR calculation
         self.rf_signal =  self.chip_transmitter.IOS.Members['rf_out'].Data
+        self.rf_signalN=  self.chip_transmitter.IOS.Members['rf_outN'].Data
+        self.rf_signalP=  self.chip_transmitter.IOS.Members['rf_outP'].Data
         #pdb.set_trace()
         im_zeros=np.zeros(len(self.rf_signal))
         self.rf_signal=np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
+        self.rf_signalP=np.transpose(np.vstack((im_zeros, self.rf_signalP, im_zeros)))
         # Extract the sampling frequencies after running the transmitter
         self.Rs_rf = self.chip_transmitter.Rs_rf
         self.Rs_sim = self.chip_transmitter.Rs_sim
@@ -257,32 +271,38 @@ class ht_testbench(thesdk):
         else:
             self.plot_old_model()
 
-        # Feed in the simulation sampling frequency from transmitter to the receiver end
-        self.chip_receiver.Rs_bb    = self.Rs_bb
-        self.chip_receiver.Rs_sim   = self.Rs_sim # Currently the receiver uses the higher simulation frequency everywhere
+        ## Feed in the simulation sampling frequency from transmitter to the receiver end
+        #self.chip_receiver.Rs_bb    = self.Rs_bb
+        #self.chip_receiver.Rs_sim   = self.Rs_sim # Currently the receiver uses the higher simulation frequency everywhere
+        #self.chip_receiver.run()
+        #self.print_log(type='I', msg='Demodulating...')
+        #self.ACLR=[]
+        #self.gen.run_dem()
+        #self.print_log(type='I', msg='...Done!')
+        #self.print_log(type='I', msg='Calculating_ EVM...')
+        #self.gen.run_EVM()
+        #self.EVM, self.org_constellation, self.constellation = self.calc_EVM(no_plot=1)
 
-            
-        #_ ,ACLR = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min="dyn")
-#
-        self.chip_receiver.run()
-                
-        self.print_log(type='I', msg='Demodulating...')
+        ##pdb.set_trace()
+        #self.chip_receiver.Rs_bb    = self.Rs_bb
+        #self.chip_receiver.Rs_sim   = self.Rs_sim
+        #self.chip_receiver.IOS.Members['sig_in'].Data=self.rf_signalP
+        #self.chip_receiver.run()
+        #self.print_log(type='I', msg='Demodulating... for predistortion')
+        #self.gen.IOS.Members['in_dem'].Data=self.chip_receiver.IOS.Members['out'].Data
+        #self.gen.run_dem()
+        #self.print_log(type='I', msg='...Done!')
+        #self.print_log(type='I', msg='Calculating_ EVM...')
+        #self.gen.run_EVM()
+        #self.EVM, self.org_constellation, self.constellation = self.calc_EVM(no_plot=1)
         
-        #rand = np.random.rand(1000,2)
-        #rand = rand/10
-        #self.gen.IOS.Members['in_dem'].Data= np.vstack([rand,self.gen.IOS.Members['out'].Data, rand])
-        self.ACLR=[]
-        #pdb.set_trace() 
-        #self.gen.IOS.Members['in_dem'].Data=self.test1 
-        self.gen.run_dem()
-        self.print_log(type='I', msg='...Done!')
-        self.print_log(type='I', msg='Calculating_ EVM...')
-        self.gen.run_EVM()
         if self.par == True:
             self.EVM, self.org_constellation, self.constellation = self.calc_EVM(no_plot=1)
             self.print_log(type='I', msg='...Done!')
             self.BER    = self.calc_BER()
-            _,_,self.ACLR= plot_PSD.plot_PSD(signal=self.chip_transmitter.IOS.Members['rf_out'].Data.reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided=True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+            self.X_axs,self.Y_axs,self.ACLR= plot_PSD.plot_PSD(signal=self.chip_transmitter.IOS.Members['rf_out'].Data.reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided=False, f_span= (3*500e6+self.Fc), BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+            ##Interp Out
+            #self.FIR_X,self.FIR_Y,self.FIR_ACLR= plot_PSD.plot_PSD(signal=self.chip_transmitter.scs.interpolator.IOS.Members['interpolator_sig_out'].Data[0].reshape(-1),Fc=0,Fs=self.Rs_rf, double_sided=True, f_span= (11*self.BW[0]), BW=self.BW, zoom_plt=0,legend="Interp Out", PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
 
             if self.new_model == True:
                 self.rf_signal=self.chip_transmitter.IOS.Members['rf_out'].Data
@@ -305,7 +325,7 @@ class ht_testbench(thesdk):
             print("MAIN LOOP OF TESTBENCH ENDED")
             print(f"Parallel : {self.par}")
             if self.par == True:
-                self.queue.put({'EVM' : self.EVM, 'ACLR' : self.ACLR, 'BER' : self.BER})
+                self.queue.put({'EVM' : self.EVM, 'ACLR' : self.ACLR, 'BER' : self.BER, 'X_axs':self.X_axs, 'Y_axs':self.Y_axs})
 
     def calc_BER(self,**kwargs):
         #pdb.set_trace() 
@@ -353,9 +373,13 @@ class ht_testbench(thesdk):
                for j in range(0,len(self.gen.BWP[i])):
                    if  self.gen.EVM[i].any():
                        if self.gen.EVM[i][j]!=0:
-                           plt.figure()
-                           #plt.xlim((-1.2,1.2))
-                           #plt.ylim((-1.2,1.2))
+                           #plt.ioff()
+                           #fig = plt.figure()
+                           #plt.figure(figsize=(1.8,1.8))
+                           plt.xlim((-1.3,1.3))
+                           plt.ylim((-1.3,1.3))
+                           plt.xticks([-1,0,1])
+                           plt.yticks([-1,0,1])
                            plt.plot(self.gen.rxDataSymbols[i][j].real,self.gen.rxDataSymbols[i][j].imag,'o')
                            plt.plot(self.gen.cnstl[i][j].real,self.gen.cnstl[i][j].imag,'o')
                            plt.title("EVM = "+ str(np.round(self.gen.EVM[0][0]*100,2))+"%")
@@ -364,9 +388,13 @@ class ht_testbench(thesdk):
                            #         multialignment='left',fontsize=plt.rcParams['legend.fontsize'],
                            #         fontweight='normal',transform=plt.gca().transAxes,
                            #         bbox=dict(boxstyle='square,pad=0',fc='#ffffffa0',ec='none'))
-                           plt.show(block=False)
-                           #plt.savefig("EVM.pdf")
-
+                           #plt.show(block=False)
+                           if self.LSBthermo:
+                               plt.savefig(f"EVM_LSBthermo_sigma{self.sigma_noise}_{int(self.BW[0]/1e6)}M.eps")
+                           else:
+                               plt.savefig(f"EVM_MSBthermo_sigma{self.sigma_noise}_{int(self.BW[0]/1e6)}M.eps")
+                           #plt.close()
+        #pdb.set_trace()
         return self.gen.EVM, self.gen.cnstl,self.gen.rxDataSymbols
 
     def plot_old_model(self):
