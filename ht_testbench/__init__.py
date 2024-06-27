@@ -85,7 +85,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','sigma_noise', 'Rs_rf' ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','sigma_noise', 'Rs_rf', 'file_dir' ];    # Properties that can be propagated from parent
 
         self.Rs =  100e6;            # Sampling frequency
 
@@ -108,7 +108,9 @@ class ht_testbench(thesdk):
         self.EVM = 0 # For parallel sim
         self.ACLR = 0 # For parallel sim
         self.BER = 0 # For parallel sim
-    
+   
+        self.file_dir = ""
+
         self.X_axs =[]
         self.Y_axs =[]
         
@@ -228,7 +230,6 @@ class ht_testbench(thesdk):
         
         #self.gen.include_time_vector=1
         self.gen.run_gen()
-        
         self.Rs_bb = self.gen.s_struct['Fs']
         #self.Rs_bb = (1e9/16)
         self.chip_transmitter.Rs_bb = self.Rs_bb # Propagate the rs_bb to the Transmitter
@@ -238,16 +239,27 @@ class ht_testbench(thesdk):
         #plot_PSD.plot_PSD(signal=self.test1[:,1].reshape(-1),Fc=0,Fs=self.Rs_bb, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min="dyn")
         #input("Press to continue")
         self.chip_transmitter.interp_factor = (self.Rs_rf/self.Rs_bb) #int(16*(200e6/np.abs(self.BW)))
+        self.interp_factor = self.chip_transmitter.interp_factor 
         self.chip_transmitter.Rs_bb = self.Rs_bb
         self.chip_transmitter.run()
-        # For ACLR calculation
-        self.rf_signal =  self.chip_transmitter.IOS.Members['rf_out'].Data
-        self.rf_signalN=  self.chip_transmitter.IOS.Members['rf_outN'].Data
-        self.rf_signalP=  self.chip_transmitter.IOS.Members['rf_outP'].Data
-        #pdb.set_trace()
-        im_zeros=np.zeros(len(self.rf_signal))
-        self.rf_signal=np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
-        self.rf_signalP=np.transpose(np.vstack((im_zeros, self.rf_signalP, im_zeros)))
+        
+        
+        if self.static_NL:
+            # For ACLR calculation
+            self.rf_signal =  self.chip_transmitter.IOS.Members['rf_out'].Data
+            self.rf_signalN=  self.chip_transmitter.IOS.Members['rf_outN'].Data
+            self.rf_signalP=  self.chip_transmitter.IOS.Members['rf_outP'].Data
+            im_zeros=np.zeros(len(self.rf_signal))
+            self.rf_signal=np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
+            self.rf_signalP=np.transpose(np.vstack((im_zeros, self.rf_signalP, im_zeros)))
+            self.rf_signalN=np.transpose(np.vstack((im_zeros, self.rf_signalN, im_zeros)))
+            #self.Fc = self.chip_transmitter.Fc
+
+        else:
+            # For ACLR calculation
+            self.rf_signal =  self.chip_transmitter.IOS.Members['rf_out'].Data
+            im_zeros=np.zeros(len(self.rf_signal))
+            self.rf_signal=np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
         # Extract the sampling frequencies after running the transmitter
         self.Rs_rf = self.chip_transmitter.Rs_rf
         self.Rs_sim = self.chip_transmitter.Rs_sim
@@ -394,7 +406,7 @@ class ht_testbench(thesdk):
                            else:
                                plt.savefig(f"EVM_MSBthermo_sigma{self.sigma_noise}_{int(self.BW[0]/1e6)}M.eps")
                            #plt.close()
-        #pdb.set_trace()
+        pdb.set_trace()
         return self.gen.EVM, self.gen.cnstl,self.gen.rxDataSymbols
 
     def plot_old_model(self):
