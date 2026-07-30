@@ -26,6 +26,7 @@ from thesdk import *
 from rtl import *
 from spice import *
 import gc
+import multiprocessing as ctx
 
 import scipy.signal as sig
 import matplotlib.pyplot as plt
@@ -87,7 +88,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','sigma_noise', 'Rs_rf', 'file_dir', 'DCErrFix', 'noise_seed', 'delay_wN', 'phi1_delay','phi2_delay',  'wN_idx', 'meas_sim', 'meas_avg', 'use_predisttsp' ];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','only_static_NL','sigma_noise', 'Rs_rf', 'file_dir', 'DCErrFix', 'noise_seed', 'delay_wN', 'phi1_delay','phi2_delay',  'wN_idx', 'meas_sim', 'meas_avg', 'use_predisttsp','use_predistoca', 'use_cnoise', 'show_plots', 'force_algo', 'auto_save', 'comb_sim', 'static_amp_NL', 'used_algo', 'oca_version'];    # Properties that can be propagated from parent
 
         self.Rs =  100e6;            # Sampling frequency
 
@@ -102,6 +103,7 @@ class ht_testbench(thesdk):
         self.Fc =13*10**9
         self.BW = np.array([200e6])
         self.interp_factor = int(2**4*(200e6/ self.BW[0])) 
+        #self.interp_factor = int(2**4*(200e6/ self.BW[0])) 
 
         self.Rs_bb = 0 # This is the sampling frequency from Rs_bb
         self.Rs_rf = 4e9
@@ -111,47 +113,57 @@ class ht_testbench(thesdk):
         self.ACLR = 0 # For parallel sim
         self.BER = 0 # For parallel sim
    
-        self.file_dir = ""
+        self.file_dir   = ""
+        self.auto_save  = ""
 
-        self.TF =[]
-        self.INL =[]
-        self.DNL =[]
-        self.FOM =[]
-        self.X_axs=[]
-        self.Y_axs=[]
+        self.TF         =[]
+        self.INL        =[]
+        self.DNL        =[]
+        self.FOM        =[]
+        self.X_axs      =[]
+        self.Y_axs      =[]
         
-        self.FIR_ACLR = 0
+        self.FIR_ACLR   = 0
 
-        self.am_resolution=2
-        self.phase_resolution=7
-        self.am_resolution_rec=10
-        self.phase_resolution_rec=10
-        self.modulation='outphasing'  # cartesian , polar , outphasing , multi_outphasing 
+        self.am_resolution          = 2
+        self.phase_resolution       = 7
+        self.am_resolution_rec      = 10
+        self.phase_resolution_rec   = 10
+        self.modulation             ='outphasing'  # cartesian , polar , outphasing , multi_outphasing 
         
-        self.phi1_delay = 0 
-        self.phi2_delay = 0 
-        self.amp_delay  = 0 
-        self.noise_seed = 2
-        self.sigma_noise= 1
+        self.phi1_delay             = 0 
+        self.phi2_delay             = 0 
+        self.amp_delay              = 0 
+        self.noise_seed             = 2
+        self.sigma_noise            = 1
 
-        self.delay_wN   = []
-        self.wN_idx     = 0
+        self.delay_wN               = []
+        self.wN_idx                 = 0
 
-        self.meas_sim   = False
-        self.meas_avg   = False
+        self.meas_sim               = False
+        self.meas_avg               = False
         
-        self.LSBthermo      = True
-        self.static_NL      = False
-        self.DCErrFix       = False
-        self.use_predisttsp = False
+        self.LSBthermo              = False
+        self.static_NL              = False
+        self.static_amp_NL          = False
+        self.only_static_NL         = False
+        self.DCErrFix               = False
+        self.use_predisttsp         = False
+        self.use_predistoca         = False
+        self.force_algo             = False
+        self.use_cnoise             = False
+        self.show_plots             = False
+        self.comb_sim               = False
 
-        self.Rs_rf_multiplier = 2**10 #11# 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
-        #self.loop = True
-        self.new_model = True
+        self.used_algo              = ''
+        self.oca_version            = ''
+        self.Rs_rf_multiplier       = 2**10 #11# 2**10 # Multiplier used in PM for calculating Rs_sim from Rs_Rf
+        #self.loop                  = True
+        self.new_model              = True
         
         # Flags for plotting
-        self.plot_time = False #True 
-        self.plot_freq = False #True
+        self.plot_time              = False #True 
+        self.plot_freq              = False #True
         #self.init()
 
         self.include_ht_digital=False
@@ -241,12 +253,16 @@ class ht_testbench(thesdk):
             power_amp_probe = self.chip_transmitter.power_amplifier.IOS.Members['pa_rf_sig_out']
         
         #self.gen.include_time_vector=1
-        if self.meas_sim:
-            self.gen.seed = self.noise_seed
-        #else:
-        #    self.gen.seed = 37
+        self.gen.seed = self.noise_seed if self.meas_sim else 37 
         self.gen.run_gen()
-        
+
+        #pdb.set_trace()
+       ###Comment this stuff
+        #self.gen.IOS.Members['out'].Data[np.where(self.gen.IOS.Members['out'].Data<0)] = -1*self.gen.IOS.Members['out'].Data[np.where(self.gen.IOS.Members['out'].Data<0)]
+        #ii=self.gen.IOS.Members['out'].Data[:,1]
+        #ii=ii/(1)*0.5+0.5 
+        #self.gen.IOS.Members['out'].Data[:,1]=ii
+
         self.Rs_bb = self.gen.s_struct['Fs']
         #self.Rs_bb = (1e9/16)
         self.chip_transmitter.Rs_bb = self.Rs_bb # Propagate the rs_bb to the Transmitter
@@ -267,6 +283,11 @@ class ht_testbench(thesdk):
             self.rf_signalN = self.chip_transmitter.IOS.Members['rf_outN'].Data
             self.rf_signalP = self.chip_transmitter.IOS.Members['rf_outP'].Data
             im_zeros        = np.zeros(len(self.rf_signal))
+            if self.modulation == 'cartesian':
+                self.rf_signal /= max(abs(self.rf_signal))
+                self.rf_signalP /= max(abs(self.rf_signalP))
+                self.rf_signalN /= max(abs(self.rf_signalN))
+            
             self.rf_signal  = np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
             self.rf_signalP = np.transpose(np.vstack((im_zeros, self.rf_signalP, im_zeros)))
             self.rf_signalN = np.transpose(np.vstack((im_zeros, self.rf_signalN, im_zeros)))
@@ -331,7 +352,7 @@ class ht_testbench(thesdk):
             if self.DCErrFix:
                 self.Fc = self.chip_transmitter.phase_modulator.Fc
             self.ACLR, self.X_axs, self.Y_axs= self.calc_ACLRpar()
-            self.EVM = self.calc_EVMpar()
+            self.EVM = self.calc_EVMseq()
             self.BER = 0
             self.TF =self.chip_transmitter.phase_modulator.delay_tf
             self.INL=self.chip_transmitter.phase_modulator.inl
@@ -351,7 +372,7 @@ class ht_testbench(thesdk):
                 im_zeros=np.zeros(len(self.rf_signal))
                 self.rf_signal=np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
             else:
-                self.rf_signal=tb.chip_transmitter.IOS.Members['rf_out'].Data
+                self.rf_signal=self.chip_transmitter.IOS.Members['rf_out'].Data
 
             #_ ,_,self.ACLR = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min=-50, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=0)
             #print(self.ACLR)
@@ -438,80 +459,185 @@ class ht_testbench(thesdk):
                            #plt.close()
         return self.gen.EVM, self.gen.cnstl,self.gen.rxDataSymbols
 
-    def calc_EVMpar(self):
-        self.chip_receiver.Fc     = -self.Fc
-        self.chip_receiver.Rs_bb  = self.Rs_bb
-        self.chip_receiver.Rs_sim = self.Rs_sim 
-        self.chip_receiver.IOS.Members['sig_in'].Data=self.rf_signal[:,1].reshape(-1)
-        self.chip_receiver.run()
-        self.print_log(type='I', msg='Demodulating... for ideal')
-        self.gen.run_dem()
+
+    def calcEVMpar_func(self, rf_signal, return_evm ):
+        self.print_log(type='I', msg='Receiver starting...')
+        chip_receiver       = receiver(self)
+        gen                 = NR_signal_generator(self)
+        gen.seed            = self.noise_seed if self.meas_sim else 37 
+        gen.norm            = 'amp'
+        gen.run_gen()
+        chip_receiver.Fc     = -self.Fc
+        chip_receiver.Rs_bb  = self.Rs_bb
+        chip_receiver.Rs_sim = self.Rs_sim 
+        chip_receiver.IOS.Members['sig_in'].Data=rf_signal
+        chip_receiver.run()
+        self.print_log(type='I', msg='Demodulating...')
+        gen.IOS.Members['in_dem'].Data= chip_receiver.IOS.Members['out'].Data
+        gen.run_dem()
         self.print_log(type='I', msg='...Done!')
         self.print_log(type='I', msg='Calculating_ EVM...')
-        self.gen.run_EVM()
-        EVMORG, _, _ = self.calc_EVM(no_plot=1)
+        gen.run_EVM()
+        EVM = gen.EVM
+
+        return_evm.put(EVM)
+
+
+    def calc_EVMseq(self):
+        return_evmorg   = ctx.Manager().Queue() 
+        return_evmN     = ctx.Manager().Queue() 
+        return_evmP     = ctx.Manager().Queue() 
         
-
-        self.chip_receiver.Fc     = -self.Fc
-        self.chip_receiver.Rs_bb  = self.Rs_bb
-        self.chip_receiver.Rs_sim = self.Rs_sim 
-        self.chip_receiver.IOS.Members['sig_in'].Data=self.rf_signalN[:,1].reshape(-1)
-        self.chip_receiver.run()
-        self.print_log(type='I', msg='Demodulating... before pre-distortion')
-        self.gen.run_dem()
-        self.print_log(type='I', msg='...Done!')
-        self.print_log(type='I', msg='Calculating_ EVM...')
-        self.gen.run_EVM()
-        EVMN, _, _ = self.calc_EVM(no_plot=1)
-
-
-        self.chip_receiver.Fc     = -self.Fc
-        self.chip_receiver.Rs_bb  = self.Rs_bb
-        self.chip_receiver.Rs_sim = self.Rs_sim 
-        self.chip_receiver.IOS.Members['sig_in'].Data=self.rf_signalP[:,1].reshape(-1)
-        self.chip_receiver.run()
-        self.print_log(type='I', msg='Demodulating... after pre-distortion')
-        self.gen.run_dem()
-        self.print_log(type='I', msg='...Done!')
-        self.print_log(type='I', msg='Calculating_ EVM...')
-        self.gen.run_EVM()
-        EVMP, _, _ = self.calc_EVM(no_plot=1)
+        org             = ctx.Process(target= self.calcEVMpar_func, args=(self.rf_signal[:,1].reshape(-1), return_evmorg)) 
+        wN              = ctx.Process(target= self.calcEVMpar_func, args=(self.rf_signalN[:,1].reshape(-1), return_evmN)) 
+        wPre            = ctx.Process(target= self.calcEVMpar_func, args=(self.rf_signalP[:,1].reshape(-1), return_evmP)) 
+       
+        org.start()
+        self.wait_process_done(org)
+        EVMORG  = np.array(return_evmorg.get())
+        org.join()
+        return_evmorg._close() 
+        org.terminate()
+        del self.rf_signal
+        
+        wN.start()
+        self.wait_process_done(wN)
+        EVMN    = np.array(return_evmN.get())
+        wN.join()
+        return_evmN._close() 
+        wN.terminate()
+        del self.rf_signalN
+        
+        wPre.start()
+        self.wait_process_done(wPre)
+        EVMP    = np.array(return_evmP.get())
+        wPre.join()
+        return_evmP._close() 
+        wPre.terminate()
+        del self.rf_signalP
         
         EVMORG= EVMORG[0][0]*100
         EVMN    = EVMN[0][0]*100
         EVMP    = EVMP[0][0]*100
         
-        del self.rf_signal
         gc.collect()
-
+        self.print_log(type="I", msg=f"EVM(Ideal):{np.round(EVMORG,2)}")
+        self.print_log(type="I", msg=f"EVM(with dev.):{np.round(EVMN,2)}")
+        self.print_log(type="I", msg=f"EVM(after Shuffle):{np.round(EVMP,2)}")
+        
         EVM = np.vstack((EVMORG, EVMN, EVMP))
 
         return EVM
 
-    def calc_ACLRpar(self):
+    def calcEVM_func(self, rf_signal, return_evm,  return_cnstl):
+        self.print_log(type='I', msg='Receiver starting...')
+        chip_receiver       = receiver(self)
+        gen                 = NR_signal_generator(self)
+        gen.seed            = self.noise_seed if self.meas_sim else 37 
+        gen.norm            ='amp'
+        gen.run_gen()
 
-       _, _, ACLRN   = plot_PSD.plot_PSD(signal=self.rf_signalN[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, f_span= 5.5*self.BW, BW=self.BW,BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
-       ACLRN    = (ACLRN[1]+ACLRN[3])/2
-       #ACLRN    = np.mean(ACLRN)
-       self.print_log(type='I', msg=f'PSD... before pre-distortion:{ACLRN} dB')
+        chip_receiver.Fc     = -self.Fc
+        chip_receiver.Rs_bb  = self.Rs_bb
+        chip_receiver.Rs_sim = self.Rs_sim 
+        chip_receiver.IOS.Members['sig_in'].Data=rf_signal
+        chip_receiver.run()
+        self.print_log(type='I', msg='Demodulating...')
+        rx_data = chip_receiver.IOS.Members['out'].Data
+        gen.IOS.Members['in_dem'].Data= chip_receiver.IOS.Members['out'].Data
+        gen.run_dem()
+        self.print_log(type='I', msg='...Done!')
+        self.print_log(type='I', msg='Calculating_ EVM...')
+        gen.run_EVM()
+        EVM = gen.EVM
+        constellation = gen.rxDataSymbols
+
+        return_evm.put(EVM)
+        return_cnstl.put(constellation)
+        
+        return rx_data
+
+    def calcACLR_func(self, rf_signal, wide, return_aclr, return_X, return_Y):
+        if wide:
+            figX,figY,ACLR = plot_PSD.plot_PSD(signal=rf_signal,Fc=self.Fc,Fs=self.Rs_sim, double_sided=True, f_span= 10*self.BW, BW=self.BW, zoom_plt=0,legend=str(self.modulation)+", Ideal", PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+        else:
+            figX,figY,ACLR = plot_PSD.plot_PSD(signal=rf_signal,Fc=self.Fc,Fs=self.Rs_sim, double_sided=True, f_span= 22*self.BW, BW=self.BW, zoom_plt=1,legend=str(self.modulation)+", Ideal", PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+
+        #ACLR = (ACLR[1]+ ACLR[3])/2
+
+        return_aclr.put(ACLR)
+        return_X.put(figX)
+        return_Y.put(figY)
+
+    
+    def calcACLRpar_func(self, rf_signal, return_aclr):
+       _, _, ACLR   = plot_PSD.plot_PSD(signal=rf_signal ,Fc=self.Fc,Fs=self.Rs_sim, f_span= 5.5*self.BW, BW=self.BW,BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+       #if self.BW== 50e6:
+       #    ACLR    = (ACLR[0]+ACLR[-1])/2
+       #else:
+       ACLR    = (ACLR[1]+ACLR[3])/2
+    
+        
+       return_aclr.put(ACLR)
+    
+    
+    def calc_ACLRpar(self):
        
-       _, _,ACLRP   = plot_PSD.plot_PSD(signal=self.rf_signalP[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, f_span= 5.5*self.BW, BW=self.BW,BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
-       ACLRP    = (ACLRP[1]+ACLRP[3])/2
-       #ACLRP    = np.mean(ACLRP)
-       self.print_log(type='I', msg=f'PSD... after pre-distortion:{ACLRP} dB')
+       return_aclrorg   = ctx.Manager().Queue() 
+       return_aclrN     = ctx.Manager().Queue() 
+       return_aclrP     = ctx.Manager().Queue() 
+    
+       org             = ctx.Process(target= self.calcACLRpar_func, args=(self.rf_signal[:,1].reshape(-1), return_aclrorg)) 
+       wN              = ctx.Process(target= self.calcACLRpar_func, args=(self.rf_signalN[:,1].reshape(-1), return_aclrN)) 
+       wPre            = ctx.Process(target= self.calcACLRpar_func, args=(self.rf_signalP[:,1].reshape(-1), return_aclrP)) 
        
-       _,_,ACLRORG  = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, f_span= 5.5*self.BW, BW=self.BW,BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
-       ACLRORG= (ACLRORG[1]+ACLRORG[3])/2
-       #ACLRORG  = np.mean(ACLRORG)
-       self.print_log(type='I', msg=f'PSD... for ideal:{ACLRORG} dB')
+       org.start()
+       wN.start()
+       wPre.start()
+
+       self.wait_process_done(org)
+       self.wait_process_done(wN)
+       self.wait_process_done(wPre)
+       
+       ACLRORG  = np.array(return_aclrorg.get())
+       ACLRN    = np.array(return_aclrN.get())
+       ACLRP    = np.array(return_aclrP.get())
+       
+       org.join()
+       wN.join()
+       wPre.join()
+
+       return_aclrorg._close() 
+       return_aclrN._close() 
+       return_aclrP._close() 
+       
+       org.terminate()
+       wN.terminate()
+       wPre.terminate()
+       #_, _, ACLRN   = plot_PSD.plot_PSD(signal=self.rf_signalN[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, f_span= 5.5*self.BW, BW=self.BW,BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+       #ACLRN    = (ACLRN[1]+ACLRN[3])/2
+       ##ACLRN    = np.mean(ACLRN)
+       #gc.collect()
+       #self.print_log(type='I', msg=f'PSD... before pre-distortion:{ACLRN} dB')
+       #
+       #_, _,ACLRP   = plot_PSD.plot_PSD(signal=self.rf_signalP[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, f_span= 5.5*self.BW, BW=self.BW,BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+       #ACLRP    = (ACLRP[1]+ACLRP[3])/2
+       ##ACLRP    = np.mean(ACLRP)
+       #gc.collect()
+       #self.print_log(type='I', msg=f'PSD... after pre-distortion:{ACLRP} dB')
+       #
+       #_,_,ACLRORG  = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, f_span= 5.5*self.BW, BW=self.BW,BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+       #ACLRORG= (ACLRORG[1]+ACLRORG[3])/2
+       ##ACLRORG  = np.mean(ACLRORG)
+       #gc.collect()
+       #self.print_log(type='I', msg=f'PSD... for ideal:{ACLRORG} dB')
      
-       
-       #XN, YN,ACLRN   = plot_PSD.plot_PSD(signal=self.rf_signalN[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, f_span= 3e9, BW=self.BW,BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1, double_sided=False, zoom_plt=1)
-       #self.print_log(type='I', msg='PSD... after pre-distortion')
-       #XP, YP,ACLRP   = plot_PSD.plot_PSD(signal=self.rf_signalP[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, f_span= 3e9, BW=self.BW,BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1, double_sided=False, zoom_plt=1)
-       #self.print_log(type='I', msg='PSD... for ideal')
+        
        #XORG,YORG,ACLRORG  = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, f_span= 3e9, BW=self.BW,BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1, double_sided=False, zoom_plt=1)
        
+       self.print_log(type='I', msg=f'ACLR(ideal):{ACLRORG} dB')
+       self.print_log(type='I', msg=f'ACLR(with dev.):{ACLRN} dB')
+       self.print_log(type='I', msg=f'ACLR(with shuffle):{ACLRP} dB')
 
        ACLR = np.vstack((ACLRORG, ACLRN, ACLRP))
 
@@ -519,6 +645,12 @@ class ht_testbench(thesdk):
        Y_axs= []#np.vstack((YORG, YN, YP))
 
        return ACLR, X_axs, Y_axs
+    
+   
+    def wait_process_done(self, proc, wait_time=1):
+        # Monitor the status of another process 
+        if not proc.is_alive():
+            time.sleep(wait_time)
 
 
     def plot_old_model(self):
