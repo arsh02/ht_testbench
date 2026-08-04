@@ -557,11 +557,11 @@ class ht_testbench(thesdk):
         
         return rx_data
 
-    def calcACLR_func(self, rf_signal, wide, return_aclr, return_X, return_Y):
-        if wide:
-            figX,figY,ACLR = plot_PSD.plot_PSD(signal=rf_signal,Fc=self.Fc,Fs=self.Rs_sim, double_sided=True, f_span= 10*self.BW, BW=self.BW, zoom_plt=0,legend=str(self.modulation)+", Ideal", PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+    def calcACLR_func(self, rf_signal, zoom_plt, return_aclr, return_X, return_Y):
+        if zoom_plt:
+            figX,figY,ACLR = plot_PSD.plot_PSD(signal=rf_signal,Fc=self.Fc,Fs=self.Rs_sim, double_sided=True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=str(self.modulation)+", Ideal", PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
         else:
-            figX,figY,ACLR = plot_PSD.plot_PSD(signal=rf_signal,Fc=self.Fc,Fs=self.Rs_sim, double_sided=True, f_span= 22*self.BW, BW=self.BW, zoom_plt=1,legend=str(self.modulation)+", Ideal", PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+            figX,figY,ACLR = plot_PSD.plot_PSD(signal=rf_signal,Fc=self.Fc,Fs=self.Rs_sim, double_sided=True, f_span= 10*self.BW, BW=self.BW, zoom_plt=1,legend=str(self.modulation)+", Ideal", PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
 
         #ACLR = (ACLR[1]+ ACLR[3])/2
 
