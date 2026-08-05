@@ -88,7 +88,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','only_static_NL','sigma_noise', 'Rs_rf', 'file_dir', 'DCErrFix', 'noise_seed', 'delay_wN', 'phi1_delay','phi2_delay',  'wN_idx', 'meas_sim', 'meas_avg', 'use_predisttsp','use_predistoca', 'use_cnoise', 'show_plots', 'force_algo', 'auto_save', 'comb_sim', 'static_amp_NL', 'used_algo', 'oca_version'];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','only_static_NL','sigma_noise', 'Rs_rf', 'file_dir', 'DCErrFix', 'noise_seed', 'delay_wN', 'phi1_delay','phi2_delay',  'wN_idx', 'meas_sim', 'meas_avg', 'use_predisttsp','use_predistoca', 'use_cnoise', 'show_plots', 'force_algo', 'auto_save', 'save_fig', 'comb_sim', 'static_amp_NL', 'used_algo', 'oca_version'];    # Properties that can be propagated from parent
 
         self.Rs =  100e6;            # Sampling frequency
 
@@ -115,6 +115,7 @@ class ht_testbench(thesdk):
    
         self.file_dir   = ""
         self.auto_save  = ""
+        self.save_fig   = ""
 
         self.TF         =[]
         self.INL        =[]
