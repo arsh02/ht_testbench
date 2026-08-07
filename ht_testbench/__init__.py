@@ -364,23 +364,24 @@ class ht_testbench(thesdk):
             self.DNL=self.chip_transmitter.phase_modulator.dnl
             self.FOM=self.chip_transmitter.phase_modulator.fom
             self.Rs_bb=self.chip_transmitter.scs.interpolator.Rs_bb
-            self.Rs_rf=self.chip_transmitter.scs.interpolator.Rs_rf
+            # interpolator exposes Rs_bb; RF rate lives on the chip/transmitter
+            self.Rs_rf=self.chip_transmitter.Rs_rf
             self.interp_factor=self.chip_transmitter.scs.interpolator.interp_factor
 
-            #self.print_log(type='I', msg='...Done!')
-            #self.EVM, self.org_constellation, self.constellation = self.calc_EVM(no_plot=1)
-            #self.BER    = self.calc_BER()
-            #self.X_axs,self.Y_axs,self.ACLR= plot_PSD.plot_PSD(signal=self.chip_transmitter.IOS.Members['rf_out'].Data.reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided=False, f_span= (3*500e6+self.Fc), BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+        #self.print_log(type='I', msg='...Done!')
+        #self.EVM, self.org_constellation, self.constellation = self.calc_EVM(no_plot=1)
+        #self.BER    = self.calc_BER()
+        #self.X_axs,self.Y_axs,self.ACLR= plot_PSD.plot_PSD(signal=self.chip_transmitter.IOS.Members['rf_out'].Data.reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided=False, f_span= (3*500e6+self.Fc), BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
 
-            if self.new_model == True:
-                self.rf_signal=self.chip_transmitter.IOS.Members['rf_out'].Data
-                im_zeros=np.zeros(len(self.rf_signal))
-                self.rf_signal=np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
-            else:
-                self.rf_signal=self.chip_transmitter.IOS.Members['rf_out'].Data
+        if self.new_model == True:
+            self.rf_signal=self.chip_transmitter.IOS.Members['rf_out'].Data
+            im_zeros=np.zeros(len(self.rf_signal))
+            self.rf_signal=np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
+        else:
+            self.rf_signal=self.chip_transmitter.IOS.Members['rf_out'].Data
 
-            #_ ,_,self.ACLR = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min=-50, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=0)
-            #print(self.ACLR)
+        #_ ,_,self.ACLR = plot_PSD.plot_PSD(signal=self.rf_signal[:,1].reshape(-1),Fc=self.Fc,Fs=self.Rs_sim, double_sided = True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=self.modulation, PSD_min=-50, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=0)
+        #print(self.ACLR)
     def run(self,*arg):
         '''Guideline: Define model depencies of executions in `run` method.
 
