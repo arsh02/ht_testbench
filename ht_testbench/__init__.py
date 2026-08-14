@@ -88,7 +88,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','only_static_NL','sigma_noise', 'Rs_rf', 'file_dir', 'DCErrFix', 'noise_seed', 'delay_wN', 'phi1_delay','phi2_delay',  'wN_idx', 'meas_sim', 'meas_avg', 'use_predisttsp','use_predistoca', 'use_cnoise', 'show_plots', 'force_algo', 'auto_save', 'save_fig', 'comb_sim', 'static_amp_NL', 'used_algo', 'oca_version', 'reintro_noise', 'reintro_wgt_delta', 'reintro_noise_seed', 'reintro_noise_sigma'];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','only_static_NL','sigma_noise', 'Rs_rf', 'file_dir', 'DCErrFix', 'noise_seed', 'delay_wN', 'phi1_delay','phi2_delay',  'wN_idx', 'meas_sim', 'meas_avg', 'use_predisttsp','use_predistoca', 'use_cnoise', 'show_plots', 'force_algo', 'auto_save', 'save_fig', 'comb_sim', 'static_amp_NL', 'used_algo', 'oca_version', 'reintro_noise', 'reintro_wgt_delta', 'reintro_noise_seed', 'reintro_noise_sigma', 'element_toggle_count', 'quantized_ideal'];    # Properties that can be propagated from parent
 
         self.Rs =  100e6;            # Sampling frequency
 
@@ -146,6 +146,7 @@ class ht_testbench(thesdk):
         
         self.LSBthermo              = False
         self.static_NL              = False
+        self.quantized_ideal        = False
         self.static_amp_NL          = False
         self.only_static_NL         = False
         self.DCErrFix               = False
@@ -159,6 +160,7 @@ class ht_testbench(thesdk):
         self.reintro_wgt_delta      = None
         self.reintro_noise_seed     = 0
         self.reintro_noise_sigma    = 4
+        self.element_toggle_count           = 2
 
         self.used_algo              = ''
         self.oca_version            = ''
