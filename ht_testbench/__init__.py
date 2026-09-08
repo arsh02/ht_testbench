@@ -88,7 +88,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','only_static_NL','sigma_noise', 'Rs_rf', 'file_dir', 'DCErrFix', 'noise_seed', 'delay_wN', 'phi1_delay','phi2_delay',  'wN_idx', 'meas_sim', 'meas_avg', 'use_predisttsp','use_predistoca', 'use_cnoise', 'show_plots', 'force_algo', 'auto_save', 'save_fig', 'comb_sim', 'static_amp_NL', 'used_algo', 'oca_version', 'reintro_noise', 'reintro_wgt_delta', 'reintro_noise_seed', 'reintro_noise_sigma', 'element_toggle_count', 'quantized_ideal'];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','only_static_NL','sigma_noise', 'Rs_rf', 'file_dir', 'DCErrFix', 'noise_seed', 'delay_wN', 'phi1_delay','phi2_delay',  'wN_idx', 'meas_sim', 'meas_avg', 'chip_id', 'fine_br', 'use_predisttsp','use_predistoca', 'use_cnoise', 'show_plots', 'force_algo', 'auto_save', 'save_fig', 'comb_sim', 'static_amp_NL', 'used_algo', 'oca_version', 'reintro_noise', 'reintro_wgt_delta', 'reintro_noise_seed', 'reintro_noise_sigma', 'element_toggle_count', 'quantized_ideal', 'rlsim_output'];    # Properties that can be propagated from parent
 
         self.Rs =  100e6;            # Sampling frequency
 
@@ -143,6 +143,8 @@ class ht_testbench(thesdk):
 
         self.meas_sim               = False
         self.meas_avg               = False
+        self.chip_id                = 'chipv1'
+        self.fine_br                = ''
         
         self.LSBthermo              = False
         self.static_NL              = False
@@ -161,6 +163,7 @@ class ht_testbench(thesdk):
         self.reintro_noise_seed     = 0
         self.reintro_noise_sigma    = 4
         self.element_toggle_count           = 2
+        self.rlsim_output           = False
 
         self.used_algo              = ''
         self.oca_version            = ''
@@ -298,6 +301,16 @@ class ht_testbench(thesdk):
             self.rf_signal  = np.transpose(np.vstack((im_zeros, self.rf_signal, im_zeros)))
             self.rf_signalP = np.transpose(np.vstack((im_zeros, self.rf_signalP, im_zeros)))
             self.rf_signalN = np.transpose(np.vstack((im_zeros, self.rf_signalN, im_zeros)))
+            if getattr(self, 'rlsim_output', False) and self.reintro_noise:
+                self.rf_signalP_reintro = self.chip_transmitter.IOS.Members[
+                    'rf_outP_reintro'].Data
+                self.rf_signalP_reintro_repaired = (
+                    self.chip_transmitter.IOS.Members[
+                        'rf_outP_reintro_repaired'].Data)
+                self.rf_signalP_reintro = np.transpose(np.vstack((
+                    im_zeros, self.rf_signalP_reintro, im_zeros)))
+                self.rf_signalP_reintro_repaired = np.transpose(np.vstack((
+                    im_zeros, self.rf_signalP_reintro_repaired, im_zeros)))
             if self.DCErrFix:
                 self.Fc     = self.chip_transmitter.Fc
 
@@ -358,13 +371,19 @@ class ht_testbench(thesdk):
         if self.par == True:
             if self.DCErrFix:
                 self.Fc = self.chip_transmitter.phase_modulator.Fc
-            self.ACLR, self.X_axs, self.Y_axs= self.calc_ACLRpar()
-            self.EVM = self.calc_EVMseq()
+            if (getattr(self, 'rlsim_output', False)
+                    and self.use_predisttsp and self.reintro_noise):
+                self.ACLR, self.X_axs, self.Y_axs = self.calc_ACLRpar_rlsim()
+                self.EVM = self.calc_EVMseq_rlsim()
+                self.FOM = self._rlsim_fom_stack()
+            else:
+                self.ACLR, self.X_axs, self.Y_axs= self.calc_ACLRpar()
+                self.EVM = self.calc_EVMseq()
+                self.FOM=self.chip_transmitter.phase_modulator.fom
             self.BER = 0
             self.TF =self.chip_transmitter.phase_modulator.delay_tf
             self.INL=self.chip_transmitter.phase_modulator.inl
             self.DNL=self.chip_transmitter.phase_modulator.dnl
-            self.FOM=self.chip_transmitter.phase_modulator.fom
             self.Rs_bb=self.chip_transmitter.scs.interpolator.Rs_bb
             # interpolator exposes Rs_bb; RF rate lives on the chip/transmitter
             self.Rs_rf=self.chip_transmitter.Rs_rf
@@ -569,7 +588,7 @@ class ht_testbench(thesdk):
         if zoom_plt:
             figX,figY,ACLR = plot_PSD.plot_PSD(signal=rf_signal,Fc=self.Fc,Fs=self.Rs_sim, double_sided=True, f_span= 5.5*self.BW, BW=self.BW, zoom_plt=1,legend=str(self.modulation)+", Ideal", PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
         else:
-            figX,figY,ACLR = plot_PSD.plot_PSD(signal=rf_signal,Fc=self.Fc,Fs=self.Rs_sim, double_sided=True, f_span= 10*self.BW, BW=self.BW, zoom_plt=1,legend=str(self.modulation)+", Ideal", PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
+            figX,figY,ACLR = plot_PSD.plot_PSD(signal=rf_signal,Fc=self.Fc,Fs=self.Rs_sim, double_sided=True, f_span= 10e9, BW=self.BW, zoom_plt=1,legend=str(self.modulation)+", Ideal", PSD_min=-60, BW_conf=self.gen.BW_conf, ACLR_BW=self.gen.ACLR_BW, no_plot=1)
 
         #ACLR = (ACLR[1]+ ACLR[3])/2
 
@@ -653,8 +672,227 @@ class ht_testbench(thesdk):
        Y_axs= []#np.vstack((YORG, YN, YP))
 
        return ACLR, X_axs, Y_axs
-    
-   
+
+    def _rlsim_fom_stack(self):
+        """3-row FOM: nCrx / reintro / repair for rlsim metric files."""
+        pm = self.chip_transmitter.phase_modulator
+
+        def _one(name):
+            val = getattr(pm, name, np.nan)
+            arr = np.asarray(val, dtype=float).reshape(-1)
+            if arr.size == 0:
+                return np.nan
+            return float(arr[0])
+
+        return np.vstack((
+            _one('fom_predist'),
+            _one('fom_predist_reintro'),
+            _one('fom_predist_reintro_repaired'),
+        ))
+
+    def _rlsim_fc_ncrx(self):
+        """Carrier for nCrx RF/EVM/ACLR: Fc_predist after TSP, else self.Fc."""
+        pm = self.chip_transmitter.phase_modulator
+        fc_p = getattr(pm, 'Fc_predist', None)
+        if fc_p is None:
+            return None
+        return fc_p
+
+    def _rlsim_fc_reintro(self):
+        pm = self.chip_transmitter.phase_modulator
+        return getattr(pm, 'Fc_reintro_repaired', None)
+
+    def _start_proc_with_fc(self, proc, fc):
+        """Start a spawn Process after optionally swapping self.Fc."""
+        if fc is None:
+            proc.start()
+            return proc
+        fc_saved = self.Fc
+        self.Fc = fc
+        try:
+            proc.start()
+        finally:
+            self.Fc = fc_saved
+        return proc
+
+    _SPAWN_PICKLE_SAFE_BYTES = 3 * (1 << 30)
+
+    def _rf_spawn_pickle_unsafe(self, *arrays):
+        limit = self._SPAWN_PICKLE_SAFE_BYTES
+        for arr in arrays:
+            if arr is None:
+                continue
+            try:
+                if int(np.asarray(arr).nbytes) >= limit:
+                    return True
+            except Exception:
+                continue
+        return False
+
+    def calc_ACLRpar_rlsim(self):
+        """ACLR for nCrx / nCrx+reintro / repair (skip Ideal and pre-reorder)."""
+        rf_ncrx = self.rf_signalP[:, 1].reshape(-1)
+        rf_re = self.rf_signalP_reintro[:, 1].reshape(-1)
+        rf_rp = self.rf_signalP_reintro_repaired[:, 1].reshape(-1)
+        fc_ncrx = self._rlsim_fc_ncrx()
+        fc_re = self._rlsim_fc_reintro()
+        if self._rf_spawn_pickle_unsafe(rf_ncrx, rf_re, rf_rp):
+            return self._calc_ACLRpar_rlsim_inproc(
+                rf_ncrx, rf_re, rf_rp, fc_re, fc_ncrx=fc_ncrx)
+
+        q_ncrx = ctx.Manager().Queue()
+        q_re = ctx.Manager().Queue()
+        q_rp = ctx.Manager().Queue()
+        p_ncrx = ctx.Process(
+            target=self.calcACLRpar_func, args=(rf_ncrx, q_ncrx))
+        p_re = ctx.Process(
+            target=self.calcACLRpar_func, args=(rf_re, q_re))
+        p_rp = ctx.Process(
+            target=self.calcACLRpar_func, args=(rf_rp, q_rp))
+        self._start_proc_with_fc(p_ncrx, fc_ncrx)
+        self._start_proc_with_fc(p_re, fc_re)
+        self._start_proc_with_fc(p_rp, fc_re)
+        self.wait_process_done(p_ncrx)
+        self.wait_process_done(p_re)
+        self.wait_process_done(p_rp)
+        aclr_ncrx = np.array(q_ncrx.get())
+        aclr_re = np.array(q_re.get())
+        aclr_rp = np.array(q_rp.get())
+        p_ncrx.join()
+        p_re.join()
+        p_rp.join()
+        q_ncrx._close()
+        q_re._close()
+        q_rp._close()
+        p_ncrx.terminate()
+        p_re.terminate()
+        p_rp.terminate()
+        self.print_log(type='I', msg=f'ACLR(nCrx):{aclr_ncrx} dB')
+        self.print_log(type='I', msg=f'ACLR(reintro):{aclr_re} dB')
+        self.print_log(type='I', msg=f'ACLR(reintro+repair):{aclr_rp} dB')
+        return np.vstack((aclr_ncrx, aclr_re, aclr_rp)), [], []
+
+    def _calc_ACLRpar_rlsim_inproc(self, rf_ncrx, rf_re, rf_rp, fc_re,
+                                  fc_ncrx=None):
+        class _Q(object):
+            def __init__(self):
+                self._item = None
+
+            def put(self, item):
+                self._item = item
+
+            def get(self):
+                return self._item
+
+        def _one(rf, fc=None):
+            q = _Q()
+            fc_saved = self.Fc
+            if fc is not None:
+                self.Fc = fc
+            try:
+                self.calcACLRpar_func(rf, q)
+            finally:
+                self.Fc = fc_saved
+            return np.array(q.get())
+
+        aclr_ncrx = _one(rf_ncrx, fc_ncrx)
+        aclr_re = _one(rf_re, fc_re)
+        aclr_rp = _one(rf_rp, fc_re)
+        self.print_log(type='I', msg=f'ACLR(nCrx):{aclr_ncrx} dB')
+        self.print_log(type='I', msg=f'ACLR(reintro):{aclr_re} dB')
+        self.print_log(type='I', msg=f'ACLR(reintro+repair):{aclr_rp} dB')
+        return np.vstack((aclr_ncrx, aclr_re, aclr_rp)), [], []
+
+    def calc_EVMseq_rlsim(self):
+        """EVM for nCrx / nCrx+reintro / repair (skip Ideal and pre-reorder)."""
+        rf_ncrx = self.rf_signalP[:, 1].reshape(-1)
+        rf_re = self.rf_signalP_reintro[:, 1].reshape(-1)
+        rf_rp = self.rf_signalP_reintro_repaired[:, 1].reshape(-1)
+        fc_ncrx = self._rlsim_fc_ncrx()
+        fc_re = self._rlsim_fc_reintro()
+        if self._rf_spawn_pickle_unsafe(rf_ncrx, rf_re, rf_rp):
+            return self._calc_EVMseq_rlsim_inproc(
+                rf_ncrx, rf_re, rf_rp, fc_re, fc_ncrx=fc_ncrx)
+
+        q_ncrx = ctx.Manager().Queue()
+        q_re = ctx.Manager().Queue()
+        q_rp = ctx.Manager().Queue()
+        p_ncrx = ctx.Process(
+            target=self.calcEVMpar_func, args=(rf_ncrx, q_ncrx))
+        p_re = ctx.Process(
+            target=self.calcEVMpar_func, args=(rf_re, q_re))
+        p_rp = ctx.Process(
+            target=self.calcEVMpar_func, args=(rf_rp, q_rp))
+        self._start_proc_with_fc(p_ncrx, fc_ncrx)
+        self._start_proc_with_fc(p_re, fc_re)
+        self._start_proc_with_fc(p_rp, fc_re)
+        self.wait_process_done(p_ncrx)
+        self.wait_process_done(p_re)
+        self.wait_process_done(p_rp)
+        evm_ncrx = np.array(q_ncrx.get())
+        evm_re = np.array(q_re.get())
+        evm_rp = np.array(q_rp.get())
+        p_ncrx.join()
+        p_re.join()
+        p_rp.join()
+        q_ncrx._close()
+        q_re._close()
+        q_rp._close()
+        p_ncrx.terminate()
+        p_re.terminate()
+        p_rp.terminate()
+        del self.rf_signalP
+        del self.rf_signalP_reintro
+        del self.rf_signalP_reintro_repaired
+        gc.collect()
+        evm_ncrx = evm_ncrx[0][0] * 100
+        evm_re = evm_re[0][0] * 100
+        evm_rp = evm_rp[0][0] * 100
+        self.print_log(type='I', msg=f'EVM(nCrx):{np.round(evm_ncrx, 2)}')
+        self.print_log(type='I', msg=f'EVM(reintro):{np.round(evm_re, 2)}')
+        self.print_log(
+            type='I', msg=f'EVM(reintro+repair):{np.round(evm_rp, 2)}')
+        return np.vstack((evm_ncrx, evm_re, evm_rp))
+
+    def _calc_EVMseq_rlsim_inproc(self, rf_ncrx, rf_re, rf_rp, fc_re,
+                                 fc_ncrx=None):
+        class _Q(object):
+            def __init__(self):
+                self._item = None
+
+            def put(self, item):
+                self._item = item
+
+            def get(self):
+                return self._item
+
+        def _one(rf, fc=None):
+            q = _Q()
+            fc_saved = self.Fc
+            if fc is not None:
+                self.Fc = fc
+            try:
+                self.calcEVMpar_func(rf, q)
+            finally:
+                self.Fc = fc_saved
+            return np.array(q.get())
+
+        evm_ncrx = _one(rf_ncrx, fc_ncrx)
+        del self.rf_signalP
+        evm_re = _one(rf_re, fc_re)
+        del self.rf_signalP_reintro
+        evm_rp = _one(rf_rp, fc_re)
+        del self.rf_signalP_reintro_repaired
+        gc.collect()
+        evm_ncrx = evm_ncrx[0][0] * 100
+        evm_re = evm_re[0][0] * 100
+        evm_rp = evm_rp[0][0] * 100
+        self.print_log(type='I', msg=f'EVM(nCrx):{np.round(evm_ncrx, 2)}')
+        self.print_log(type='I', msg=f'EVM(reintro):{np.round(evm_re, 2)}')
+        self.print_log(
+            type='I', msg=f'EVM(reintro+repair):{np.round(evm_rp, 2)}')
+        return np.vstack((evm_ncrx, evm_re, evm_rp))
+
     def wait_process_done(self, proc, wait_time=1):
         # Monitor the status of another process 
         if not proc.is_alive():
