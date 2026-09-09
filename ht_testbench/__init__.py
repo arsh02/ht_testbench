@@ -88,7 +88,7 @@ class ht_testbench(thesdk):
         """
 
         self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','only_static_NL','sigma_noise', 'Rs_rf', 'file_dir', 'DCErrFix', 'noise_seed', 'delay_wN', 'phi1_delay','phi2_delay',  'wN_idx', 'meas_sim', 'meas_avg', 'chip_id', 'fine_br', 'use_predisttsp','use_predistoca', 'use_cnoise', 'show_plots', 'force_algo', 'auto_save', 'save_fig', 'comb_sim', 'static_amp_NL', 'used_algo', 'oca_version', 'reintro_noise', 'reintro_wgt_delta', 'reintro_noise_seed', 'reintro_noise_sigma', 'element_toggle_count', 'quantized_ideal', 'rlsim_output'];    # Properties that can be propagated from parent
+        self.proplist = [ 'Rs', 'BW','BWP', 'QAM', 'interp_factor','new_model','Rs_rf_multiplier','phase_br2inv','LSBthermo' ,'static_NL','only_static_NL','sigma_noise', 'Rs_rf', 'file_dir', 'DCErrFix', 'noise_seed', 'delay_wN', 'phi1_delay','phi2_delay',  'wN_idx', 'meas_sim', 'meas_avg', 'chip_id', 'fine_br', 'use_predisttsp','use_predistoca', 'use_cnoise', 'show_plots', 'force_algo', 'auto_save', 'save_fig', 'comb_sim', 'static_amp_NL', 'used_algo', 'oca_version', 'reintro_noise', 'reintro_wgt_delta', 'reintro_noise_seed', 'reintro_noise_sigma', 'element_toggle_count', 'tsp_combo_size', 'quantized_ideal', 'rlsim_output'];    # Properties that can be propagated from parent
 
         self.Rs =  100e6;            # Sampling frequency
 
@@ -163,6 +163,7 @@ class ht_testbench(thesdk):
         self.reintro_noise_seed     = 0
         self.reintro_noise_sigma    = 4
         self.element_toggle_count           = 2
+        self.tsp_combo_size         = 2
         self.rlsim_output           = False
 
         self.used_algo              = ''
@@ -535,7 +536,15 @@ class ht_testbench(thesdk):
         wN.terminate()
         del self.rf_signalN
         
-        wPre.start()
+        # TSP + DCErrFix=False generates rf_outP at Fc_predist (main() already
+        # demodulates that path there). Sweep used tb.Fc for all three and
+        # reported 100%+ post-reorder EVM.
+        fc_p = self._rlsim_fc_ncrx()
+        if fc_p is not None:
+            self.print_log(
+                type='I',
+                msg='EVM(after Shuffle) using Fc_predist:{}'.format(fc_p))
+        self._start_proc_with_fc(wPre, fc_p)
         self.wait_process_done(wPre)
         EVMP    = np.array(return_evmP.get())
         wPre.join()
@@ -620,7 +629,12 @@ class ht_testbench(thesdk):
        
        org.start()
        wN.start()
-       wPre.start()
+       fc_p = self._rlsim_fc_ncrx()
+       if fc_p is not None:
+           self.print_log(
+               type='I',
+               msg='ACLR(with shuffle) using Fc_predist:{}'.format(fc_p))
+       self._start_proc_with_fc(wPre, fc_p)
 
        self.wait_process_done(org)
        self.wait_process_done(wN)
