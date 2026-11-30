@@ -1,0 +1,21 @@
+                    ax2 = ax.twinx()
+                    ax2.plot(np.NaN,np.NaN)
+                    ax2.plot(np.NaN,np.NaN, 'rx', label=f"Pre-reorder\nEVM:{EVMNval}%")
+                    ax2.plot(np.NaN,np.NaN, 'gx', label=f"Post-reorder\nEVM:{EVMPval}%")
+                    ax2.get_yaxis().set_visible(False)             
+                    ax2.legend(ncol=2, loc='upper center', bbox_to_anchor=(0.5, 1.17))
+                    figEVM.set_constrained_layout(False)
+                    figEVM.tight_layout()
+
+                    figures_dir = Path(f"{_HT_TESTS_ROOT}/figures")
+                    figures_dir.mkdir(parents=True, exist_ok=True)
+                    used_algo = tb.chip_transmitter.phase_modulator.used_algo
+                    figEVM.savefig(figures_dir / f"EVM_BW{int(self.BW[0]/1e6)}_sigma{int(self.sigma_noise)}_noise{int(self.noise_seed)}_{self.modulation}_{used_algo}.pdf")
+                #ax.legend(np.roll(handles,1).tolist(),np.roll(labels,1).tolist(), loc='lower center',fontsize=12)
+                #ax.set_title(f"{tb.modulation}, BW:{tb.BW[0]/1e6} MHz.")
+                #ax.yaxis.set_ticklabels([], fontsize=12) #([])             
+                #ax.xaxis.set_ticklabels([], fontsize=12) #([])             
+                #ax.xaxis.set_ticks_position('none')             
+                #ax.yaxis.set_ticks_position('none')             
+
+                if self.auto_save == 'y':
